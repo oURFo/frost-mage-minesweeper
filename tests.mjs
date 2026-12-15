@@ -41,3 +41,53 @@ for(const level of levels){
  }
  console.log(level.name,'passed')
 }
+
+import {Duel} from './src/duel.js'
+
+for(const [level,spec] of levels.entries()){
+ for(const hitMine of [false,true]){
+  const d=new Duel(level),[a,b]=d.players
+  assert.equal(a.hp,Math.ceil(spec.mines/2))
+  assert.ok(d.state(0).players.every(p=>p.cells.every(c=>c===-1)))
+  const source=a.b.cells.find(c=>c.mine)
+  const neighbor=a.b.near(source)[0],old=neighbor.n
+  a.pos=source.i
+  const target=b.b.cells.find(c=>!!c.mine===hitMine)
+  for(const c of b.b.cells)c.open=c!==target
+  b.b.mark(target)
+  assert.ok(d.act(0,'dig',a.pos,10))
+  assert.equal(neighbor.n,old-1)
+  assert.equal(d.shots[0].to,target.i)
+  assert.equal(d.tick(959).length,0)
+  assert.equal(d.tick(960)[0].damage,hitMine?2:1)
+  assert.equal(b.hp,d.max-(hitMine?2:1))
+  assert.ok(target.open&&!target.flag&&!target.mine)
+  assert.equal(d.shots.length,0)
+  assert.equal(b.b.mines,spec.mines-Number(hitMine))
+  for(const p of [a,b])for(const c of p.b.cells)
+   assert.equal(c.n,p.b.near(c).filter(x=>x.mine).length)
+ }
+ const d=new Duel(level),[a,b]=d.players
+ a.pos=a.b.cells.find(c=>c.mine).i
+ assert.ok(d.act(0,'dig',a.pos,0))
+ a.pos=a.b.cells.find(c=>c.mine).i
+ assert.equal(d.act(0,'dig',a.pos,999),false)
+ d.tick(950)
+ assert.equal(b.b.cells.filter(c=>c.open).length,1)
+ assert.ok(d.act(0,'dig',a.pos,1000))
+ const tie=new Duel(level)
+ for(const [i,p] of tie.players.entries()){
+  p.hp=1;p.pos=p.b.cells.find(c=>c.mine&&!c.reserved).i
+  assert.ok(tie.act(i,'dig',p.pos,i*120))
+ }
+ tie.tick(950)
+ assert.equal(tie.result,null)
+ assert.equal(tie.act(0,'move',1,960),false)
+ tie.tick(1070)
+ assert.equal(tie.result,2)
+ assert.equal(tie.vote(1),false)
+ assert.equal(tie.vote(1),false)
+ assert.equal(tie.vote(0),true)
+ assert.ok(new Duel(level,2).players.every(p=>p.hp===tie.max))
+}
+console.log('Duel: hidden mines, targeting, cooldown, damage, dynamic clues, tie and rematch passed')

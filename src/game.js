@@ -6,7 +6,7 @@ const $=s=>document.querySelector(s), scene=new T.Scene(),cam=new T.PerspectiveC
 document.body.append(canvas)
 scene.add(new T.HemisphereLight(0xfffaff,0x95baff,1.78))
 let sun=new T.DirectionalLight(0xfff6e5,1.86);sun.position.set(-5,9,4);scene.add(sun)
-let game,cells=[],selected=1
+let duo=false,game,cells=[],selected=1
 const mage=wizard(),fx=[],rand=Math.random,board=new T.Group()
 scene.add(board)
 const touch=matchMedia('(max-width:780px),(pointer:coarse)')
@@ -45,7 +45,7 @@ function begin(){
 }
  resize();hud();sound(440,.55,.08,880)
 }
-$('#start').onclick=begin
+
 function disposeModel(o){
  o.traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.map?.dispose()}m.material?.dispose()})
  o.removeFromParent()
@@ -83,10 +83,11 @@ function resize(){
  cam.clearViewOffset()
  if(!game){
  let top=$('#title').getBoundingClientRect().bottom,bottom=$('#choices').getBoundingClientRect().top
- let dist=2.14*h/Math.max(55,bottom-top)/.516
+ let dist=Math.max(2.14*h/Math.max(55,bottom-top),2.3*h/w)/.516
  cam.position.set(0,.72+dist*.41,dist*.912);cam.lookAt(0,.72,0);cam.setViewOffset(w,h,0,(h-top-bottom)/2,w,h)
  return
  }
+ if(duo){layoutDuel(w,h);return}
  let n=game.size,land=h<=560,side=land&&touch.matches
  let top=land?50:narrow?112:88,bottom=side?12:touch.matches?205:land?65:Math.max(130,h*.15)
  let room=Math.max(100,h-top-bottom),width=side?w*.48:w*.94
@@ -134,7 +135,7 @@ function burst(a,fire=false){
  }
  return
  }
- mage.root.visible=false;shake=1.55
+ if(!duo)mage.root.visible=false;shake=duo?.65:1.55
  $('#flash').animate([{background:'#fff4c4'},{background:'#ff521375',offset:.17},{background:'transparent'}],1100)
  sound(155,1.8,.27,21,'sawtooth');sound(98,2,.42,22)
  if(ac&&!muted){
@@ -187,10 +188,12 @@ $('#home').onclick=()=>!busy&&popup('回到首頁？','目前的探索進度將�
 $('#restart').onclick=()=>!busy&&popup('重新開始？','目前的探索進度將會清除。',true,!!game.end)
 $('#audio').onclick=()=>{muted=!muted;$('#mute').setAttribute('visibility',muted?'visible':'hidden');sound(740)}
 function hud(){
+ if(duo){$('#label').textContent=current.flag?'取消':'標記';return}
  $('#count').textContent=String(game.mines-game.flags).padStart(3,'0').replace('0-','-0');$('#label').textContent=current.flag?'取消':'標記'
  $('#hint').textContent=current.flag?'先取消標記才能探索':current.open?(current.n?'周圍有 '+current.n+' 顆地雷　·　標記數相符可再次探索':'這片雪地是安全的'):levels[selected].name+'　·　'+(touch.matches?'輕推一格，按住連續漂浮':'WASD 輕按一格，長按連續漂浮')
 }
 function mark(){
+ if(duo)return request("mark")
  if(busy||game.end||current.open)return
  stopInput()
  if(glide.trip&&glide.trip.end>performance.now()){
@@ -202,6 +205,7 @@ function mark(){
  sound(a.flag?490:880,.42,.08,a.flag?980:440);hud()
 }
 function dig(){
+ if(duo)return request('dig')
  if(busy||game.end||current.flag)return
  let a=current
  if(a.open&&(!a.n||game.near(a).filter(b=>b.flag).length!==a.n)){if(a.n)$('#hint').textContent='周圍需標記 '+a.n+' 顆地雷才能連開';return}
@@ -223,9 +227,10 @@ function dig(){
 }
 $('#mark').onclick=mark;$('#dig').onclick=dig
 function syncCell(){
- if(current!==glide.cell){current=glide.cell;hud()}
+ if(current!==glide.cell){current=glide.cell;if(duo)request("move");hud()}
 }
 function press(source,key){
+ if(duo&&(locked||paused||closed))return
  if(!game||modal.open||busy||game.end)return
  glide.press(source,key,performance.now())
  syncCell()
@@ -300,5 +305,269 @@ renderer.setAnimationLoop(t=>{
  }
  for(let i=fx.length-1;i>=0;i--){let f=fx[i],v=Math.max(0,(t-f.start)/1000/f.d);if(v>=1){scene.remove(f.o);if(f.dispose){f.o.material.dispose();if(f.o.isMesh)f.o.geometry.dispose()}fx.splice(i,1)}else f.step(v)}
  for(let i=0;i<flakes.length;i+=3){flakes[i]+=.12*dt*Math.sin(t*.001+i);flakes[i+1]-=dt*(.35+i%7*.11);if(flakes[i+1]<0)flakes[i+1]=11}
- sg.attributes.position.needsUpdate=true;shake=Math.max(0,shake-dt*1.35);cam.position.x=shake*(rand()-.5)*.39;renderer.render(scene,cam)
+ sg.attributes.position.needsUpdate=true;shake=Math.max(0,shake-dt*1.35);cam.position.x=shake*(rand()-.5)*.39;if(duo)battleFrame(t,dt);else renderer.render(scene,cam)
 })
+
+
+// Multiplayer lobby and authoritative round clock
+import {connect,code} from './link.js'
+import {Duel} from './duel.js'
+let hosting=false,link,match,view,side=0,paused=false,closed=false
+let clock=0,nextStart=0,deadline=0,lastTick,remaining=0,nextDig=0,round=0,locked=false
+let rival,other=[],offset,remoteCast=-Infinity,flight=new Map(),pending=false
+const wideCam=new T.OrthographicCamera(-10,10,10,-10,.1,120)
+function sizes(host){
+ hosting=host;$('#modes').hidden=true;$('#sizes').hidden=false
+ $('#pickTitle').textContent=host?'雙人模式 · 選擇棋盤':'選擇難度'
+ $('#start').lastChild.textContent=host?'開局':'開始冒險';resize()
+}
+$('#solo').onclick=()=>sizes(false)
+$('#host').onclick=()=>sizes(true)
+$('#back').onclick=()=>{$('#modes').hidden=false;$('#sizes').hidden=true;resize()}
+$('#start').onclick=()=>hosting?room(true,code()):begin()
+function box(title,html,buttons){
+ stopInput()
+ $('h2').textContent=title;$('p').innerHTML=html;$('section').replaceChildren()
+ for(const [text,fn] of buttons){
+  let b=document.createElement('button');b.textContent=text;b.onclick=fn;$('section').append(b)
+ }
+ modal.oncancel=e=>{e.preventDefault();if(!duo)cancelRoom()}
+ if(!modal.open)modal.showModal()
+}
+function cancelRoom(){link?.close();link=null;modal.close()}
+function leave(){
+ if(closed)return
+ closed=true;link?.leave();setTimeout(()=>location.reload(),210)
+}
+function ended(reason){
+ if(closed)return
+ if(!duo){box('無法配對',reason,[['返回',cancelRoom]]);return}
+ closed=true;paused=true;showBanner("")
+ box('房間已關閉',reason,[['回到首頁',()=>location.reload()]])
+}
+$('#join').onclick=()=>{
+ function submit(){
+  const id=$('#room').value.trim().toUpperCase()
+  if(!/^[A-HJ-NP-Z2-9]{6}$/.test(id)){$('#notice').textContent='請輸入六位英數配對碼';return}
+  room(false,id)
+ }
+ box('加入房間','<label for="room">輸入好友的配對碼</label><input id="room" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false"><small id="notice"></small>',[['返回',cancelRoom],['加入',submit]])
+ $('#room').focus();$('#room').onkeydown=e=>{if(e.key==='Enter')submit()}
+}
+function room(host,id){
+ hosting=host;side=host?0:1;sound(620)
+ box(host?'建立房間':'加入房間','正在連線…',[['取消',cancelRoom]])
+ link=connect(host,id,{
+  wait(key){
+   const spec=levels[selected]
+   box('等待好友加入',spec.size+' × '+spec.size+'　·　每人 '+Math.ceil(spec.mines/2)+' HP<code id="code"></code>將配對碼傳給好友。<br>雙方連線後倒數 3 秒開局。',[['取消',cancelRoom],['複製配對碼',async e=>{
+    try{await navigator.clipboard.writeText(key);e.target.textContent='已複製'}catch{window.getSelection().selectAllChildren($('#code'));e.target.textContent='請手動複製'}
+   }]])
+   $('#code').textContent=key
+  },
+  open(resume){
+   paused=false;pending=false;lastTick=performance.now()
+   if(host){if(resume)broadcast({resume:true});else newRound()}
+  },
+  pause(){paused=true;stopInput();showBanner('連線中斷，正在重連…')},
+  end:ended,
+  data(m){
+   if(host){
+    if(m.round!==round)return
+    if(m.t==='vote')vote(1)
+    if(m.t==='act'&&['move','mark','dig'].includes(m.kind))command(1,m.kind,m.i)
+   }else if(m.t==='state'&&validSnapshot(m)){
+     renderState(m)
+   }
+  }
+ })
+}
+function validSnapshot(m){
+ const spec=levels[m.level]
+ if(!Number.isInteger(m.level)||!spec||!Number.isSafeInteger(m.round)||m.round<Math.max(1,round)||m.round>round+1)return false
+ const idx=i=>Number.isInteger(i)&&i>=0&&i<spec.size**2
+ const player=i=>i===0||i===1
+ const count=n=>Number.isInteger(n)&&n>=0&&n<=spec.mines
+ if(!Array.isArray(m.players)||m.players.length!==2||m.max!==Math.ceil(spec.mines/2)||!Array.isArray(m.votes)||m.votes.length!==2)return false
+ if(!m.players.every(p=>p&&idx(p.pos)&&count(p.hp)&&count(p.mines)&&Number.isFinite(p.cool)&&Array.isArray(p.cells)&&p.cells.length===spec.size**2&&p.cells.every(x=>Number.isInteger(x)&&x>=-2&&x<=8)))return false
+ if(!Array.isArray(m.shots)||m.shots.length>2||!m.shots.every(s=>s&&player(s.side)&&idx(s.from)&&idx(s.to)&&Number.isFinite(s.left)&&Number.isInteger(s.id)))return false
+ if(m.hits&&(!Array.isArray(m.hits)||m.hits.length>2||!m.hits.every(h=>h&&player(h.side)&&idx(h.i)&&[1,2].includes(h.damage))))return false
+ return (!m.action||player(m.action.who)&&idx(m.action.i))&&[null,0,1,2].includes(m.result)&&Number.isFinite(m.wait)&&Number.isFinite(m.limit)
+}
+function newRound(){
+ clock=0;lastTick=performance.now();deadline=0;nextStart=3000
+ match=new Duel(selected,round+1)
+ broadcast()
+}
+function broadcast(extra={}){
+ const m={t:'state',...match.state(clock),wait:Math.max(0,nextStart-clock),limit:Math.max(0,deadline-clock),...extra}
+ link.send(m);renderState(m)
+}
+function command(who,kind,i){
+ if(!match||paused||closed||clock<nextStart||match.settling)return
+ advanceClock()
+ if(match.settling)return
+ const ok=match.act(who,kind,i,clock)
+ if(ok||kind==='dig')broadcast({action:ok?{who,kind,i}:null,ack:kind==='dig'?who:null})
+}
+function request(kind){
+ if(!duo||paused||locked||closed||modal.open)return
+ const i=current.i
+ if(kind==='dig'){
+  if(pending||performance.now()<nextDig||current.flag||current.open)return
+  pending=true;stopInput()
+ }
+ if(hosting)command(0,kind,i)
+ else link.send({t:'act',round,kind,i})
+}
+function vote(who){
+ if(match?.result==null)return
+ if(match.vote(who))newRound()
+ else broadcast()
+}
+function showBanner(text){
+ $('#banner').hidden=!text;$('#banner').textContent=text||''
+}
+function resultBox(){
+ const agreed=view.votes[side],friend=view.votes[1-side]
+ const title=view.result===2?'平手':view.result===side?'勝利！':'敗北'
+ const buttons=[['退出房間',leave]]
+ if(!agreed)buttons.unshift(['再來一局',()=>{if(hosting)vote(0);else link.send({t:'vote',round})}])
+ box(title,'我方 '+view.players[side].hp+' HP　·　對手 '+view.players[1-side].hp+' HP<br>'+
+  (agreed?'等待好友同意':friend?'好友邀請你再戰':'要再來一局嗎？')+'　<span id="seconds"></span>',buttons)
+}
+function advanceClock(){
+ if(!hosting||!match||paused||closed)return
+ const now=performance.now(),before=clock;clock+=Math.max(0,now-lastTick);lastTick=now
+ if(deadline&&clock>=deadline){link.leave();ended('再戰等待時間已結束。');return}
+ const hits=match.tick(clock)
+ if(match.result!==null&&!deadline)deadline=clock+30000
+ if(hits.length||before<nextStart&&clock>=nextStart)broadcast({hits})
+}
+setInterval(advanceClock,25)
+window.addEventListener('pagehide',()=>link?.close())
+function arena(){
+ duo=true;document.body.classList.add('duo');$('#versus').hidden=false
+ if(!rival){rival=wizard();scene.add(rival.root)}
+ for(const c of other){if(c.ball)disposeModel(c.ball);c.cap.material.dispose()}
+ for(const o of flight.values())disposeModel(o)
+ flight.clear()
+ begin()
+ offset=game.size+1
+ other=new Board(levels[selected]).cells
+ for(const c of other){
+  c.x+=offset
+  const floor=mesh(base,ice,board);floor.position.set(c.x,0,c.z)
+  c.cap=mesh(caps[c.i%6],mat.clone(),board);c.cap.position.copy(floor.position)
+ }
+ rival.root.position.set(offset,.3,0);remoteCast=-Infinity
+ $('#home').onclick=()=>box('離開對戰？','離開後雙方都會退出房間。',[['繼續',()=>modal.close()],['退出房間',leave]])
+ $('#help').onclick=()=>box('挖雷對戰','每秒可主動探索一次。挖到地雷會把它丟向對手未開的格子，命中扣 1 HP，炸到地雷再扣 1 HP。<br><br>數字隨剩餘地雷更新。攻擊只開一格，不會反擊。雙方同時歸零算平手。<br>對戰不會暫停。',[['繼續',()=>modal.close()]])
+ resize()
+}
+function layoutDuel(w,h){
+ const land=h<=560,top=land?60:w<=780?140:110,bottom=land?104:touch.matches?205:130
+ const scale=Math.min(w/(2*offset),Math.max(95,h-top-bottom)/(.82*game.size+.8))
+ const hw=w/scale/2,hh=h/scale/2,center=(top-bottom)/2/scale
+ wideCam.left=-hw;wideCam.right=hw;wideCam.top=hh+center;wideCam.bottom=-hh+center
+ wideCam.position.set(offset/2,32,23);wideCam.lookAt(offset/2,0,0);wideCam.updateProjectionMatrix()
+ for(const [i,s] of ['#mine','#theirs'].entries()){
+  const spacing=Math.min(w/4,Math.max(offset*scale/2,Math.min(245,w*.25)))
+  $(s).style.left=(w/2+(i?spacing:-spacing))+'px'
+ }
+}
+function field(who){return who===side?cells:other}
+function updateTile(c,value){
+ if(c.value===value)return
+ c.value=value;c.open=c.down=value>=0;c.flag=value===-2;c.cap.visible=!c.open
+ if(c.num){board.remove(c.num);c.num=null}
+ if(c.ball)c.ball.visible=c.flag
+ if(c.flag&&!c.ball){c.ball=orb(false);board.add(c.ball);c.ball.position.set(c.x,.45,c.z)}
+ c.n=Math.max(0,value)
+ if(c.n){number(c);c.num.quaternion.copy(wideCam.quaternion);c.num.position.set(c.x,.2,c.z)}
+}
+function renderState(m){
+ const now=performance.now(),fresh=round!==m.round,prev=view
+ view=m
+ if(fresh){
+  selected=m.level;round=m.round;pending=false;nextDig=0;offset=levels[selected].size+1
+  arena()
+ }
+ if(m.ack===side||m.resume)pending=false
+ if(m.resume){current=cells[m.players[side].pos];glide=new Glide(game,current)}
+ locked=!!m.wait||m.players.some(p=>p.hp===0)
+ if(locked){stopInput();glide.trip=null}
+ remaining=now+m.wait
+ for(const [i,p] of m.players.entries()){
+  const local=i===side,arr=field(i),el=$(local?'#mine':'#theirs')
+  if(local)nextDig=now+p.cool
+  el.querySelector('span').textContent=p.hp+' / '+m.max+' HP'
+  el.querySelector('meter').max=m.max;el.querySelector('meter').value=p.hp
+  el.querySelector('small').textContent='剩餘地雷 '+p.mines
+  arr.forEach((c,k)=>updateTile(c,p.cells[k]))
+ }
+ if(m.action?.kind==='dig'){
+  const {who,i}=m.action
+  if(who===side)casting=now-260;else remoteCast=now-260
+  burst(field(who)[i]);sound(680,.32,.05,1050)
+ }
+ for(const hit of m.hits||[]){
+  const c=field(hit.side)[hit.i]
+  burst(c,true)
+  const el=$(hit.side===side?'#mine':'#theirs')
+  el.animate([{filter:'brightness(3)',color:'#ff5b46'},{filter:'brightness(1)'}],630)
+  const label=document.createElement('b');label.textContent='−'+hit.damage+' HP'
+  label.style.cssText='position:absolute;top:100%;left:0;width:100%;color:#ffce8b;font-size:24px;text-shadow:0 2px 3px #8f121d'
+  el.append(label);setTimeout(()=>label.remove(),880)
+ }
+ for(const [id,o] of flight)if(!m.shots.some(s=>s.id===id)){disposeModel(o);flight.delete(id)}
+ for(const s of m.shots){
+  if(!flight.has(s.id)){
+   const o=bomb();o.scale.setScalar(1.38);scene.add(o);flight.set(s.id,o)
+  }
+  flight.get(s.id).userData={s,end:now+s.left}
+ }
+ if(m.result!==null){
+  remaining=now+m.limit
+  if(prev?.result==null){
+   const matchRound=round
+   setTimeout(()=>{if(!closed&&round===matchRound)resultBox()},850)
+  }else resultBox()
+ }
+ hud()
+}
+function battleFrame(t,dt){
+ const p=view.players[1-side],target=other[p.pos],r=rival.root
+ const dx=target.x-r.position.x,dz=target.z-r.position.z
+ const k=Math.min(1,dt*5.2/(Math.hypot(dx,dz)||1))
+ r.position.x+=dx*k;r.position.z+=dz*k;r.position.y=.32+.04*Math.sin(t*.003)
+ rival.hand.position.y=Math.max(0,1-Math.abs(t-remoteCast-260)/190)*.44
+ for(const c of other){
+  c.cap.material.emissive.setHex(c===target?0x963324:0)
+  if(c.num)c.num.position.set(c.x+(c===target?-.32:0),.2+.04*Math.sin(t*.003),c.z+(c===target?.34:0))
+ }
+ for(const o of flight.values()){
+  const {s,end}=o.userData,a=field(s.side)[s.from],b=field(1-s.side)[s.to]
+  let u=Math.max(0,Math.min(1,1-(end-t)/950))
+  o.position.set(a.x+(b.x-a.x)*u,.52+Math.sin(Math.PI*u)*game.size*.38,a.z+(b.z-a.z)*u)
+  o.rotation.z=6*u
+  if(!paused&&u<1&&rand()<.65){
+   const v=halo(scene,0xff9933,.95,...o.position.toArray())
+   effect(v,.32,q=>{v.material.opacity=1-q;v.scale.setScalar(1-q)})
+  }
+ }
+ const s=Math.max(0,Math.ceil((remaining-t)/1000))
+ if(!paused&&!closed){
+  showBanner(view.result!==null?'':locked?(view.players.some(p=>!p.hp)?'攻擊結算中':s||'開始'):'')
+  if($('#seconds'))$('#seconds').textContent=s+' 秒'
+ }
+ const wait=Math.max(0,nextDig-t)
+ $('#dig').disabled=locked||paused||pending||wait>0
+ $('#mark').disabled=locked||paused
+ $('#hint').textContent=closed?'房間已關閉':paused?'等待重連':wait?'探索冷卻 '+(wait/1000).toFixed(1)+' 秒':current.flag?'先取消標記才能探索':current.open?'此格已開啟':'挖出地雷攻擊對手　·　每秒探索一次'
+ wideCam.position.x=offset/2+shake*(rand()-.5)*.25
+ renderer.render(scene,wideCam)
+}
+
+
+
