@@ -49,7 +49,7 @@ body.menu header,body.menu footer,body.menu #stick{display:none}
 #sizes #start{vertical-align:middle;width:min(59vw,255px)}
 dialog input,#code{width:100%;background:#07183d;color:#ffe3a4;border:1px solid #6892cb;border-radius:9px;letter-spacing:.17em;font:bold 30px monospace;text-align:center;padding:10px;text-transform:uppercase;user-select:text;display:block;margin:12px 0;box-sizing:border-box}
 dialog{max-height:94dvh;overflow:auto}dialog button{padding:0 14px}
-.duo h1,.duo .stats,.duo #restart{display:none}.duo nav{margin:auto}.duo header{top:12px;z-index:3}
+.duo h1,.duo .stats,.duo #restart,.duo #mark{display:none}.duo nav{margin:auto}.duo header{top:12px;z-index:3}
 #versus{position:absolute;inset:0;display:flex;pointer-events:none;background:linear-gradient(90deg,transparent 49.91%,#bce6ff80 50%,transparent 50.09%)}
 .hp{position:absolute;top:20px;left:25%;transform:translateX(-50%);width:min(29vw,280px);text-align:center;text-shadow:0 1px 4px #00112b;font-size:18px}
 .hp strong{color:#a2faff;margin-right:12px}#theirs{left:75%}#theirs strong{color:#ffb09c}
@@ -99,9 +99,9 @@ dialog:has(.guide) p{margin:12px 0 8px}
 <span><strong>好友</strong>　選「加入房間」，輸入配對碼後按「加入」。兩人連線成功後倒數 3 秒開戰。</span></span>
 <b>找地雷</b>
 用 WASD 或四向搖桿移動，經過地雷不會受傷。按「探索」或 E 打開腳下的格子，<strong>每秒可探索一次</strong>。挖到空白格會連鎖打開安全區。
-<span>數字表示周圍八格還有多少顆地雷，地雷消失後數字會更新。按「標記」或 F 放置紅球，再按一次取消。要挖標記格，請先取消標記。</span>
+<span>數字表示周圍八格還有多少顆地雷，地雷消失後數字會更新。</span>
 <b>投雷與傷害</b>
-挖到地雷會自動投向對手隨機一個未開格。紅球擋不住攻擊。
+挖到地雷會自動投向對手隨機一個未開格。
 <span class="damage"><span>命中安全格<strong>−1 HP</strong></span><span>命中地雷<strong>−2 HP</strong></span></span>
 攻擊只開一格。被炸到的地雷會消失，不會反擊。
 <b>勝負與再戰</b>

@@ -188,12 +188,12 @@ $('#home').onclick=()=>!busy&&popup('回到首頁？','目前的探索進度將�
 $('#restart').onclick=()=>!busy&&popup('重新開始？','目前的探索進度將會清除。',true,!!game.end)
 $('#audio').onclick=()=>{muted=!muted;$('#mute').setAttribute('visibility',muted?'visible':'hidden');sound(740)}
 function hud(){
- if(duo){$('#label').textContent=current.flag?'取消':'標記';return}
+ if(duo)return
  $('#count').textContent=String(game.mines-game.flags).padStart(3,'0').replace('0-','-0');$('#label').textContent=current.flag?'取消':'標記'
  $('#hint').textContent=current.flag?'先取消標記才能探索':current.open?(current.n?'周圍有 '+current.n+' 顆地雷　·　標記數相符可再次探索':'這片雪地是安全的'):levels[selected].name+'　·　'+(touch.matches?'輕推一格，按住連續漂浮':'WASD 輕按一格，長按連續漂浮')
 }
 function mark(){
- if(duo)return request("mark")
+ if(duo)return
  if(busy||game.end||current.open)return
  stopInput()
  if(glide.trip&&glide.trip.end>performance.now()){
@@ -240,7 +240,7 @@ window.onkeydown=e=>{
  const k=e.key.toLowerCase()
  if(['w','a','s','d'].includes(k))press(k,k)
  if(k==='e')dig()
- if(k==='f')mark()
+ if(!duo&&k==='f')mark()
 }
 window.onkeyup=e=>glide?.release(e.key.toLowerCase())
 const pad=$('#stick'),knob=$('#stick i')
@@ -382,7 +382,7 @@ function room(host,id){
    if(host){
     if(m.round!==round)return
     if(m.t==='vote')vote(1)
-    if(m.t==='act'&&['move','mark','dig'].includes(m.kind))command(1,m.kind,m.i)
+    if(m.t==='act'&&['move','dig'].includes(m.kind))command(1,m.kind,m.i)
    }else if(m.t==='state'&&validSnapshot(m)){
      renderState(m)
    }
@@ -421,7 +421,7 @@ function request(kind){
  if(!duo||paused||locked||closed||modal.open)return
  const i=current.i
  if(kind==='dig'){
-  if(pending||performance.now()<nextDig||current.flag||current.open)return
+  if(pending||performance.now()<nextDig||current.open)return
   pending=true;stopInput()
  }
  if(hosting)command(0,kind,i)
@@ -486,10 +486,8 @@ function layoutDuel(w,h){
 function field(who){return who===side?cells:other}
 function updateTile(c,value){
  if(c.value===value)return
- c.value=value;c.open=c.down=value>=0;c.flag=value===-2;c.cap.visible=!c.open
+ c.value=value;c.open=c.down=value>=0;c.cap.visible=!c.open
  if(c.num){board.remove(c.num);c.num=null}
- if(c.ball)c.ball.visible=c.flag
- if(c.flag&&!c.ball){c.ball=orb(false);board.add(c.ball);c.ball.position.set(c.x,.45,c.z)}
  c.n=Math.max(0,value)
  if(c.n){number(c);c.num.quaternion.copy(wideCam.quaternion);c.num.position.set(c.x,.2,c.z)}
 }
@@ -570,8 +568,7 @@ function battleFrame(t,dt){
  }
  const wait=Math.max(0,nextDig-t)
  $('#dig').disabled=locked||paused||pending||wait>0
- $('#mark').disabled=locked||paused
- $('#hint').textContent=closed?'房間已關閉':paused?'等待重連':wait?'探索冷卻 '+(wait/1000).toFixed(1)+' 秒':current.flag?'先取消標記才能探索':current.open?'此格已開啟':'挖出地雷攻擊對手　·　每秒探索一次'
+ $('#hint').textContent=closed?'房間已關閉':paused?'等待重連':wait?'探索冷卻 '+(wait/1000).toFixed(1)+' 秒':current.open?'此格已開啟':'挖出地雷攻擊對手　·　每秒探索一次'
  wideCam.position.x=offset/2+shake*(rand()-.5)*.25
  renderer.render(scene,wideCam)
 }

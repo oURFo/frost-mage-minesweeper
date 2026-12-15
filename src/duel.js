@@ -26,8 +26,7 @@ export class Duel {
    p.pos=i;return true
   }
   if(i!==p.pos||c.open||c.reserved)return false
-  if(type==='mark'){b.mark(c);return true}
-  if(type!=='dig'||c.flag||p.ready>now)return false
+  if(type!=='dig'||p.ready>now)return false
   p.ready=now+1000
   if(c.mine){
    this.consume(b,c);c.open=true
@@ -40,7 +39,7 @@ export class Duel {
   }else{
    const queue=[c]
    for(const n of queue){
-    if(n.open||n.flag||n.reserved||n.mine)continue
+    if(n.open||n.reserved||n.mine)continue
     n.open=true
     if(!n.n)queue.push(...b.near(n))
    }
@@ -52,7 +51,6 @@ export class Duel {
   this.shots=this.shots.filter(s=>{
    if(s.land>now)return true
    const side=1-s.side,p=this.players[side],b=p.b,c=b.cells[s.to],damage=c.mine?2:1
-   if(c.flag)b.mark(c)
    if(c.mine)this.consume(b,c)
    c.open=true;c.reserved=false;p.hp=Math.max(0,p.hp-damage)
    hits.push({side,i:c.i,damage})
@@ -70,6 +68,6 @@ export class Duel {
   return {level:this.level,round:this.round,result:this.result,votes:this.votes.slice(),max:this.max,
    shots:this.shots.map(s=>({...s,left:s.land-now})),
    players:this.players.map(({b,pos,hp,ready})=>({pos,hp,mines:b.mines,cool:Math.max(0,ready-now),
-    cells:b.cells.map(c=>c.open?c.n:c.flag?-2:-1)}))}
+    cells:b.cells.map(c=>c.open?c.n:-1)}))}
  }
 }

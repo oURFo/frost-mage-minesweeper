@@ -54,7 +54,8 @@ for(const [level,spec] of levels.entries()){
   a.pos=source.i
   const target=b.b.cells.find(c=>!!c.mine===hitMine)
   for(const c of b.b.cells)c.open=c!==target
-  b.b.mark(target)
+  assert.equal(d.act(0,'mark',a.pos,0),false)
+  assert.equal(d.state(0).players[0].cells[a.pos],-1)
   assert.ok(d.act(0,'dig',a.pos,10))
   assert.equal(neighbor.n,old-1)
   assert.equal(d.shots[0].to,target.i)
