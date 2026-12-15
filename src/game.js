@@ -7,7 +7,7 @@ const $=s=>document.querySelector(s), scene=new T.Scene(),cam=new T.PerspectiveC
 document.body.append(canvas)
 const skyLight=new T.HemisphereLight(0xfffaff,0x95baff,1.78);scene.add(skyLight)
 let sun=new T.DirectionalLight(0xfff6e5,1.86);sun.position.set(-5,9,4);scene.add(sun)
-import {Partners,validPartners,blastCells,aim,axes,power,supply} from './partners.js'
+import {FLIGHT_MS,FALL_MS,RESPAWN_MS,Partners,validPartners,blastCells,aim,axes,power,supply} from './partners.js'
 let coop=false,charging=null,facing='w',impactAt=-Infinity,impactCell,shotEnd,teamArt
 let first=false,night=false,duo=false,game,cells=[],selected=1
 const mage=wizard(),fx=[],rand=Math.random,board=new T.Group()
@@ -501,7 +501,7 @@ function advanceClock(){
  if(deadline&&clock>=deadline){link.leave();ended('再戰等待時間已結束。');return}
  const hits=match.tick(clock)
  if(match.result!==null&&!deadline)deadline=clock+30000
- if(hits.length||before<nextStart&&clock>=nextStart)broadcast({hits})
+ if(hits.length||coop&&match.moved||before<nextStart&&clock>=nextStart)broadcast({hits})
 }
 setInterval(advanceClock,25)
 window.addEventListener('pagehide',()=>link?.close())
@@ -782,7 +782,7 @@ function teamGuide(){
  <span class="lead">共用一張棋盤，中央安全區自動打開。走過地雷不會引爆，沒有 HP。</span>
  <b>藍袍・偵查</b>只有你能看見數字。站到目標上按標記或 F，放置紅色十字準心。新標記取代舊的，原地再按可取消。偵查不能開格。
  <b>紅袍・排雷</b>移動決定面向，金色箭頭指向前方。按擲出、E 或空白鍵開始蓄力，再按一次向前投出 1～3 格。蓄力時用方向搖桿或 WASD 原地轉向，大金圈顯示落點，小金圈顯示十字範圍。落點越界時不消耗手雷。
- <b>共同目標</b>清除全部地雷就獲勝。空白格會連鎖展開，拆雷後數字會更新。每次炸開中心和上下左右各一格，可一次拆除多顆地雷。即使中心已開，也能炸開鄰格。爆炸只會把附近法師彈起。手雷用完仍有地雷就失敗。
+ <b>共同目標</b>清除全部地雷就獲勝。空白格會連鎖展開，拆雷後數字會更新。每次炸開中心和上下左右各一格，可一次拆除多顆地雷。即使中心已開，也能炸開鄰格。十字範圍和本次連鎖新開格上的法師會從爆心向外飛 5 格。正中爆心時沿投擲方向飛。飛出棋盤會掉落，消失 2 秒後在起點復活。手雷用完仍有地雷就失敗。
  <span>入門至極限分別有 ${levels.map((_,i)=>supply(i)).join('、')} 顆手雷。再戰會交換角色。</span></span>`,[[coop?'繼續合作':'返回',()=>modal.close()]])
  modal.oncancel=null
  $('.guide').focus({preventScroll:true})
@@ -845,11 +845,27 @@ function teamState(m){
   $('#role').style.color=scout?'#7be5ff':'#ff9d90'
   $('#dig').innerHTML='<span></span><kbd>'+(scout?'F':'E / 空白鍵')+'</kbd>'
  }
- if(fresh||m.resume){
+ for(const [i,p] of m.players.entries()){
+  if(p.air)p.air.start=now-p.air.elapsed
+  const prior=prev?.players[i].air
+  if(fresh||m.resume||prior&&!p.air){
+   const c=cells[p.pos],actor=i===side?mage:rival
+   actor.root.position.set(c.x,c.open?.17:.34,c.z)
+   actor.root.visible=true;actor.body.rotation.z=0
+   if(!fresh&&prior?.to===null&&!p.air){
+    const glowIn=halo(scene,0x79edff,1,c.x,.55,c.z)
+    effect(glowIn,.65,q=>{glowIn.scale.set(1+q,3*(1-q),1);glowIn.material.opacity=1-q})
+    sound(480,.48,.055,960)
+   }
+  }
+ }
+ const airborne=!!m.players[side].air
+ if(fresh||m.resume||airborne||prev?.players[side].air){
+  stopInput()
   current=cells[m.players[side].pos];glide=new Glide(game,current);charging=null;pending=false
  }
  if(m.ack===side)pending=false
- locked=!!m.wait||m.result!==null
+ locked=!!m.wait||m.result!==null||airborne
  if(locked){charging=null;stopInput()}
  remaining=now+(m.result!==null?m.limit:m.wait)
  $('#leftMines').textContent='地雷 '+m.mines
@@ -888,21 +904,36 @@ function teamState(m){
   }else resultBox()
  }
 }
+function animateFlight(actor,player,t){
+ const air=player.air
+ actor.root.visible=true;actor.body.rotation.z=0
+ if(!air)return 0
+ const from=cells[player.pos],age=Math.max(0,t-air.start)
+ const u=Math.min(1,age/FLIGHT_MS),outside=air.to===null
+ const fall=outside?T.MathUtils.clamp((age-FLIGHT_MS)/FALL_MS,0,1):0
+ const dest=outside?air:cells[air.to]
+ const settle=u**8
+ const x=from.x+(air.x-from.x)*u+(dest.x-air.x)*settle
+ const z=from.z+(air.z-from.z)*u+(dest.z-air.z)*settle
+ const ground=T.MathUtils.lerp(from.open?.17:.34,dest.open?.17:.34,u)
+ actor.root.position.set(x,ground+10*u*(1-u)-fall*(4+3*fall),z)
+ actor.body.rotation.z=(air.x<from.x?1:-1)*Math.PI*2*(u+fall*.5)
+ actor.root.visible=fall<1
+ return age
+}
 function teamFrame(t,dt){
  const scout=view.scout===side,friend=cells[view.players[1-side].pos],r=rival.root
  const {orb,mark,arrow,spots}=teamArt
- const same=friend===current
+ const same=friend===current&&!view.players.some(p=>p.air)
  const step=Math.min(1,dt*5.3/(Math.hypot(friend.x-r.position.x,friend.z-r.position.z)||1))
  r.position.x+=(friend.x-r.position.x)*step;r.position.z+=(friend.z-r.position.z)*step
  r.position.y=(friend.open?.17:.34)+.04*Math.sin(t*.003)
  r.rotation.y=.22
  if(same){mage.root.position.x-=.23;r.position.x=friend.x+.23}
- const u=(t-impactAt)/850
- for(const [actor,c] of [[mage,current],[rival,friend]]){
-  const jump=u>=0&&u<1&&Math.hypot(c.x-impactCell.x,c.z-impactCell.z)<=1.5?u:0
-  actor.body.rotation.z=jump*Math.PI*2
-  actor.root.position.y+=jump*(1-jump)*8
- }
+ const own=view.players[side],mate=view.players[1-side]
+ const age=animateFlight(mage,own,t)
+ animateFlight(rival,mate,t)
+ shadow.visible=circle.visible=focus.visible=!own.air
  if(friend.num&&friend!==current)friend.num.position.set(friend.x+.34,.19,friend.z+.34)
  mark.visible=view.mark!==null
  if(mark.visible){
@@ -918,7 +949,7 @@ function teamFrame(t,dt){
  const active=charging!==null
  const {fraction,range}=power(active?Math.max(0,t-charging):0)
  const [dx,dz]=axes[facing],target=aim(game,current,facing,range)
- arrow.visible=!scout&&!view.shot
+ arrow.visible=!scout&&!view.shot&&!own.air
  arrow.position.set(current.x+dx*.55,.3,current.z+dz*.55)
  arrow.rotation.z=Math.atan2(-dx,-dz)
  const preview=active&&target?blastCells(game,target):[]
@@ -937,10 +968,14 @@ function teamFrame(t,dt){
  else if(active)hint=target?(preview.every(c=>c.open)?'範圍內都已開啟，仍會消耗手雷':'十字範圍　·　再按一次投出'):'落點越界，請轉向或降低力道'
  else if(t-impactAt<1650)hint=lastCleared?'成功拆除 '+lastCleared+' 顆地雷！':'未命中地雷'
 
+ if(own.air)hint=own.air.to===null?'飛出棋盤，將在起點復活':'被擊飛 5 格，落地後可移動'
+ else if(mate.air?.to===null)hint+='　·　搭檔將復活'
  if($('#hint').textContent!==hint)$('#hint').textContent=hint
  if(!paused&&!closed){
   const s=Math.max(0,Math.ceil((remaining-t)/1000))
-  showBanner(locked&&view.result===null?(scout?'偵查':'排雷')+'　'+(s||'開始'):'')
+  const gone=own.air?.to===null&&age>=FLIGHT_MS+FALL_MS
+  const seconds=Math.max(1,Math.ceil((FLIGHT_MS+FALL_MS+RESPAWN_MS-age)/1000))
+  showBanner(view.result!==null?'':gone?seconds+' 秒後復活':view.wait?(scout?'偵查':'排雷')+'　'+(s||'開始'):'')
   if($('#seconds'))$('#seconds').textContent=s+' 秒'
  }
  renderer.render(scene,cam)
