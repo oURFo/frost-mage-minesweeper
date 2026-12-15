@@ -33,6 +33,13 @@ for(const level of levels){
   assert.equal(first.n,0)
   assert.equal(board.cells.filter(c=>c.mine).length,level.mines)
   const mine=board.cells.find(c=>c.mine)
+  // A first-click flood can reveal every safe square.
+  if(board.cells.every(c=>c.mine||c.open)){
+   assert.equal(board.end,'won')
+   assert.deepEqual(board.dig(mine),[])
+   assert.equal(board.end,'won')
+   continue
+  }
   board.mark(mine)
   assert.deepEqual(board.dig(mine),[])
   board.mark(mine)
@@ -72,10 +79,14 @@ for(const [level,spec] of levels.entries()){
  a.pos=a.b.cells.find(c=>c.mine).i
  assert.ok(d.act(0,'dig',a.pos,0))
  a.pos=a.b.cells.find(c=>c.mine).i
- assert.equal(d.act(0,'dig',a.pos,999),false)
+ assert.equal(d.state(0).players[0].cool,3000)
+ assert.equal(d.state(0).players[1].cool,0)
  d.tick(950)
  assert.equal(b.b.cells.filter(c=>c.open).length,1)
- assert.ok(d.act(0,'dig',a.pos,1000))
+ assert.equal(d.act(0,'dig',a.pos,1000),false)
+ assert.equal(d.act(0,'dig',a.pos,2999),false)
+ assert.equal(d.state(2999).players[0].cool,1)
+ assert.ok(d.act(0,'dig',a.pos,3000))
  const tie=new Duel(level)
  for(const [i,p] of tie.players.entries()){
   p.hp=1;p.pos=p.b.cells.find(c=>c.mine&&!c.reserved).i
