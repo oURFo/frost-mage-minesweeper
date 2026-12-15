@@ -1,0 +1,8 @@
+node_modules/
+*.bak
+.env*
+*.log
+.DS_Store
+Thumbs.db
+src/menu.css
+src/menu.html
