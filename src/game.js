@@ -321,6 +321,13 @@ function sizes(host){
  $('#pickTitle').textContent=host?'雙人模式 · 選擇棋盤':'選擇難度'
  $('#start').lastChild.textContent=host?'開局':'開始冒險';resize()
 }
+function showDuelGuide(){
+ box('雙人玩法',$('#duelRules').innerHTML,[[duo?'繼續對戰':'返回首頁',()=>modal.close()]])
+ modal.oncancel=null
+ $('.guide').focus({preventScroll:true})
+ $('.guide').scrollTop=0
+}
+$('#duelGuide').onclick=showDuelGuide
 $('#solo').onclick=()=>sizes(false)
 $('#host').onclick=()=>sizes(true)
 $('#back').onclick=()=>{$('#modes').hidden=false;$('#sizes').hidden=true;resize()}
@@ -462,7 +469,7 @@ function arena(){
  }
  rival.root.position.set(offset,.3,0);remoteCast=-Infinity
  $('#home').onclick=()=>box('離開對戰？','離開後雙方都會退出房間。',[['繼續',()=>modal.close()],['退出房間',leave]])
- $('#help').onclick=()=>box('挖雷對戰','每秒可主動探索一次。挖到地雷會把它丟向對手未開的格子，命中扣 1 HP，炸到地雷再扣 1 HP。<br><br>數字隨剩餘地雷更新。攻擊只開一格，不會反擊。雙方同時歸零算平手。<br>對戰不會暫停。',[['繼續',()=>modal.close()]])
+ $('#help').onclick=showDuelGuide
  resize()
 }
 function layoutDuel(w,h){
@@ -568,6 +575,3 @@ function battleFrame(t,dt){
  wideCam.position.x=offset/2+shake*(rand()-.5)*.25
  renderer.render(scene,wideCam)
 }
-
-
-

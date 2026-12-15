@@ -59,11 +59,28 @@ meter::-webkit-meter-bar{background:#041638;border:0}meter::-webkit-meter-optimu
 #dig:disabled{filter:saturate(.4);cursor:wait}
 @media(max-width:780px){.hp{width:42vw;top:58px;font-size:15px}.duo nav{margin:auto}.hp meter{height:10px}.duo #hint{font-size:12px}}
 @media(max-height:560px){#modes{gap:12px;padding:6px 0}#modes button{height:38px;font-size:17px}.duo header{top:4px}.hp{top:5px;font-size:13px;width:27vw}.hp meter{height:8px;margin:2px 0}.duo #stick{width:min(19vw,95px);bottom:2vh;left:2vw}.duo footer{bottom:3vh;right:0;padding-right:2vw}.duo .actions{flex-direction:row}.duo .action{height:36px;width:19vw}.duo #hint{display:block;position:fixed;bottom:3vh;left:25%;width:32%;font-size:11px}}
+#modes{padding-bottom:0}
+#modes #duelGuide{width:auto;height:40px;padding:0 16px;gap:8px;font:600 16px system-ui;color:#fff0c6;border:1px solid #ecd9a377;border-radius:24px;background:#081937b8;box-shadow:0 2px 9px #00102a66}
+#duelGuide svg{width:20px;height:20px}
+dialog:has(.guide){width:min(530px,94vw);padding:20px 24px 14px;overflow:hidden}
+dialog:has(.guide) p{margin:12px 0 8px}
+.guide{display:block;max-height:calc(92dvh - 160px);overflow:auto;text-align:left;line-height:1.65;font:16px/1.65 system-ui;padding:0 8px 0 2px;scrollbar-color:#8cbbdd #102b51;scrollbar-width:thin;overscroll-behavior:contain}
+.guide b,.guide span{display:block}
+.guide b{color:#ffe0a1;font-size:17px;margin:12px 0 3px;border-top:1px solid #9fd2ff35;padding-top:9px}
+.guide .lead{background:#153e69;border-radius:9px;padding:10px 13px;color:#d9faff}
+.guide strong{color:#ffdf96}
+.menu .guide .live,.duo .guide .pairing{display:none}.guide .live{color:#ffd398;text-align:center;font-weight:bold;margin-bottom:8px}
+.guide .damage{display:flex;gap:10px;margin:8px 0}
+.guide .damage span{flex:1;padding:6px 3px;text-align:center;background:#06193388;border-radius:8px}
+.guide .damage strong{display:block;font-size:21px;color:#ffb89d}
+@media(max-height:560px){#modes #duelGuide{height:32px;font-size:14px}#modes{gap:10px}}
+@media(max-width:480px){dialog:has(.guide){padding:17px 12px 10px}.guide{font-size:15px}}
 </style><body class="menu"><main id="menu">
 <div id="title"><div class="trim">❄　霜雪之境　❄</div><strong>魔法踩地雷</strong></div>
 <div id="choices"><div id="modes">
 <button class="action" id="solo">單人模式</button>
 <div><button class="action" id="host">雙人模式</button><button class="action" id="join">加入房間</button></div>
+<button id="duelGuide" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/></svg>雙人玩法</button>
 </div><div id="sizes" hidden><div class="trim" id="pickTitle">選擇難度</div><div id="levels" role="group" aria-label="選擇難度"></div><button id="start" class="action"><svg viewBox="0 0 24 24"><path d="M12 1L15 9L22 12L15 15L12 23L9 15L2 12L9 9Z" fill="#fff4bf"/></svg>開始冒險</button><button id="back">返回</button></div></div>
 </main>
 <div id="versus" hidden><div class="hp" id="mine"><strong>我方</strong><span></span><meter></meter><small></small></div><div class="hp" id="theirs"><strong>對手</strong><span></span><meter></meter><small></small></div></div>
@@ -73,9 +90,23 @@ meter::-webkit-meter-bar{background:#041638;border:0}meter::-webkit-meter-optimu
 <header><h1><svg viewBox="-24 -24 48 48"><g id="arm"><path d="M0 0V-22M-5-16L0-11 5-16M-6-4L0-10 6-4"/></g><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/></svg>魔法踩地雷</h1>
 <div class="stats"><span title="剩餘地雷"><svg viewBox="0 0 24 24"><circle cx="10" cy="14" r="8"/><path d="M6 13Q6 10 9 10M13 6L15 3 19 6 17 9M17 4Q17 1 20 2M22 4L23 3"/></svg><b id="count">010</b></span><i></i><span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="9"/><path d="M10 1H14M12 1V4M12 8V13L16 15"/></svg><b id="time">00:00</b></span></div>
 <nav><button id="home" title="回到首頁" aria-label="回到首頁"><svg viewBox="0 0 24 24"><path d="M2 11L12 2L22 11M5 9V21H10V14H14V21H19V9"/></svg></button><button id="audio" aria-label="音效" title="音效"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 4V20L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19"/><path id="mute" visibility="hidden" d="M2 2L22 22" stroke="#ff977f" stroke-width="3"/></svg></button><button id="restart" title="重新開始" aria-label="重新開始"><svg viewBox="0 0 24 24"><path d="M4 10A8.5 8.5 0 1 1 5 17M4 4V10H10"/></svg></button><button id="help" title="玩法說明" aria-label="玩法說明">?</button></nav></header>
-<footer><div class="actions"><button class="action" id="dig"><svg viewBox="0 0 36 36"><path d="M4 32L20 13 23 16 4 32M17 13L16 5 23 9 31 4 27 13 31 20 23 18Z" fill="#92faff"/><path d="M7 4V12M3 8H11M28 24V32M24 28H32"/></svg>探索<kbd>E</kbd></button><button class="action" id="mark"><svg viewBox="0 0 36 36"><defs><radialGradient id="ruby" cx=".33" cy=".27" r=".7"><stop stop-color="white"/><stop offset=".34" stop-color="#ff6962"/><stop offset="1" stop-color="#bc002c"/></radialGradient></defs><circle cx="18" cy="15" r="11" fill="url(#ruby)"/><path d="M4 19Q5 27 18 30Q31 27 32 19M18 29V34"/></svg><span id="label">標記</span><kbd>F</kbd></button></div><small id="hint">WASD 輕按一格，長按連續漂浮</small></footer><div id="flash"></div><dialog><h2></h2><p></p><section></section></dialog><script type="module" src="game.js"></script></html>
-
-
-
-
-
+<footer><div class="actions"><button class="action" id="dig"><svg viewBox="0 0 36 36"><path d="M4 32L20 13 23 16 4 32M17 13L16 5 23 9 31 4 27 13 31 20 23 18Z" fill="#92faff"/><path d="M7 4V12M3 8H11M28 24V32M24 28H32"/></svg>探索<kbd>E</kbd></button><button class="action" id="mark"><svg viewBox="0 0 36 36"><defs><radialGradient id="ruby" cx=".33" cy=".27" r=".7"><stop stop-color="white"/><stop offset=".34" stop-color="#ff6962"/><stop offset="1" stop-color="#bc002c"/></radialGradient></defs><circle cx="18" cy="15" r="11" fill="url(#ruby)"/><path d="M4 19Q5 27 18 30Q31 27 32 19M18 29V34"/></svg><span id="label">標記</span><kbd>F</kbd></button></div><small id="hint">WASD 輕按一格，長按連續漂浮</small></footer><div id="flash"></div><dialog><h2></h2><p></p><section></section></dialog><template id="duelRules">
+<span class="guide" tabindex="0" role="region" aria-label="雙人對戰規則">
+<span class="live">查看說明時，對戰仍會繼續。</span>
+<span class="lead">挖出地雷，讓法師把它丟向對手！先讓對手的 HP 歸零就能獲勝。左邊是你，右邊是對手。</span>
+<span class="pairing"><b>和好友開一局</b>
+<span><strong>房主</strong>　選「雙人模式」，挑好棋盤大小後按「開局」，把六位配對碼傳給好友。</span>
+<span><strong>好友</strong>　選「加入房間」，輸入配對碼後按「加入」。兩人連線成功後倒數 3 秒開戰。</span></span>
+<b>找地雷</b>
+用 WASD 或四向搖桿移動，經過地雷不會受傷。按「探索」或 E 打開腳下的格子，<strong>每秒可探索一次</strong>。挖到空白格會連鎖打開安全區。
+<span>數字表示周圍八格還有多少顆地雷，地雷消失後數字會更新。按「標記」或 F 放置紅球，再按一次取消。要挖標記格，請先取消標記。</span>
+<b>投雷與傷害</b>
+挖到地雷會自動投向對手隨機一個未開格。紅球擋不住攻擊。
+<span class="damage"><span>命中安全格<strong>−1 HP</strong></span><span>命中地雷<strong>−2 HP</strong></span></span>
+攻擊只開一格。被炸到的地雷會消失，不會反擊。
+<b>勝負與再戰</b>
+每人起始 HP 是地雷數的一半，無條件進位。有人 HP 歸零時，先等空中的地雷全部落地。雙方都歸零就算平手。
+<span>雙方在 30 秒內都按「再來一局」，就用相同尺寸重新佈雷並補滿 HP。任一方退出或逾時，房間就會關閉。</span>
+<b>連線中斷時</b>
+雙人模式需要網路。請保留原分頁，遊戲會嘗試重連 15 秒。重新整理或關閉分頁無法續局。
+</span></template><script type="module" src="game.js"></script></html>
