@@ -96,6 +96,17 @@ body.night #versus{background:linear-gradient(90deg,transparent 49.91%,#51759a99
 body.first canvas{cursor:grab}body.first canvas:active{cursor:grabbing}
 @media(max-width:600px){#variantList{gap:6px}#variantList button{width:30vw;height:43px;padding:0;gap:3px}#variantList svg{display:none}#variantNote{font-size:13px}#footing{font-size:12px;padding:4px 7px}}
 @media(max-height:560px){#variantList button{height:31px;font-size:14px}#variantNote{margin:3px 0 6px;font-size:12px}#sizes:has(#variants:not([hidden])) #levels{margin:1.3dvh 0}#footing{font-size:12px;padding:2px 6px}}
+
+body.stacked #versus{background:none}
+.stacked #mine,.stacked #theirs{left:50%;width:min(90vw,440px);display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;align-items:center;font-size:14px;line-height:18px}
+.stacked .hp strong{margin:0}.stacked .hp span{text-align:left}.stacked .hp small{grid-area:1/3;font-size:12px}
+.stacked .hp meter{grid-area:2/1/3/-1;margin:0;height:8px}
+.stacked #theirs{width:min(76vw,340px);font-size:13px}
+.stacked #footing{left:50%;max-width:94%;font-size:12px}
+.stacked #stick{width:min(33vw,16dvh,134px);bottom:2dvh}
+.stacked #hint{bottom:min(18.4dvh,149px)}
+.stacked footer{bottom:5dvh}.stacked #moveKeys{display:none}
+.stacked #banner{top:54%}
 </style><body class="menu"><main id="menu">
 <div id="title"><div class="trim">❄　霜雪之境　❄</div><strong>魔法踩地雷</strong></div>
 <div id="choices"><div id="modes">
@@ -114,13 +125,13 @@ body.first canvas{cursor:grab}body.first canvas:active{cursor:grabbing}
 <footer><div id="moveKeys" aria-label="WASD 移動"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>移動</div><div class="actions"><button class="action" id="dig"><svg viewBox="0 0 36 36"><path d="M4 32L20 13 23 16 4 32M17 13L16 5 23 9 31 4 27 13 31 20 23 18Z" fill="#92faff"/><path d="M7 4V12M3 8H11M28 24V32M24 28H32"/></svg>探索<kbd>E / 空白鍵</kbd></button><button class="action" id="mark"><svg viewBox="0 0 36 36"><defs><radialGradient id="ruby" cx=".33" cy=".27" r=".7"><stop stop-color="white"/><stop offset=".34" stop-color="#ff6962"/><stop offset="1" stop-color="#bc002c"/></radialGradient></defs><circle cx="18" cy="15" r="11" fill="url(#ruby)"/><path d="M4 19Q5 27 18 30Q31 27 32 19M18 29V34"/></svg><span id="label">標記</span><kbd>F</kbd></button></div><small id="hint">輕按一格，長按連續漂浮</small></footer><div id="flash"></div><dialog><h2></h2><p></p><section></section></dialog><template id="duelRules">
 <span class="guide" tabindex="0" role="region" aria-label="雙人對戰規則">
 <span class="live">查看說明時，對戰仍會繼續。</span>
-<span class="lead">挖出地雷，讓法師把它丟向對手！先讓對手的 HP 歸零就能獲勝。左邊是你，右邊是對手。</span>
+<span class="lead">挖出地雷，讓法師把它丟向對手！先讓對手的 HP 歸零就能獲勝。手機直式上方是對手，下方是你。橫向畫面左邊是你，右邊是對手。</span>
 <span class="pairing"><b>和好友開一局</b>
 <span><strong>房主</strong>　選「雙人模式」，挑好棋盤大小和玩法後按「開局」，把六位配對碼傳給好友。</span>
 <span><strong>好友</strong>　選「加入房間」，輸入配對碼後按「加入」。兩人連線成功後倒數 3 秒開戰。</span></span>
 <b>三種對戰模式</b>
 <span><strong>經典</strong>　俯視棋盤，按一下移動一格，長按連續漂浮。</span>
-<span><strong>第一人稱</strong>　用 WASD 或搖桿自由移動，拖曳左側畫面轉頭，也能用左右方向鍵轉向。探索的是腳下格子，與視線落點無關。</span>
+<span><strong>第一人稱</strong>　用 WASD 或搖桿自由移動，拖曳我方畫面轉頭，也能用左右方向鍵轉向。探索的是腳下格子，與視線落點無關。</span>
 <span><strong>黑夜</strong>　燈光跟著法師移動。每片棋盤只會顯示距離該法師 2.5 格內的數字。</span>
 <b>找地雷</b>
 用 WASD 或四向搖桿移動，經過地雷不會受傷。按「探索」、空白鍵或 E 打開腳下的格子，<strong>每 2.5 秒可探索一次</strong>。挖到空白格會連鎖打開安全區。

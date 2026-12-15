@@ -505,7 +505,38 @@ function arena(){
  $('#help').onclick=showDuelGuide
  resize()
 }
+let stacked=false
+const localCam=new T.OrthographicCamera(-1,1,1,-1,.1,120)
+const overlay=new T.Scene(),arcCam=new T.OrthographicCamera(-1,1,1,-1,.1,1000)
+overlay.add(skyLight.clone(),sun.clone())
+arcCam.position.z=500
+function fitBoard(camera,x,width,height){
+ const scale=Math.min(width/(game.size+.52),height/(game.size*.812+.85))
+ camera.left=-width/(2*scale);camera.right=-camera.left
+ camera.top=height/(2*scale);camera.bottom=-camera.top
+ camera.position.set(x,32,23);camera.lookAt(x,0,0);camera.updateProjectionMatrix()
+ return scale
+}
+function layoutPortrait(w,h){
+ const controls=Math.min(175,Math.round(h*.215)),top=54,bar=37
+ const room=h-controls-top-2*bar
+ const enemyH=Math.round(room*.35),ownH=room-enemyH
+ const mineTop=top+bar+enemyH
+ $('#mine').style.top=mineTop+'px';$('#theirs').style.top=top+'px'
+ const enemyW=Math.min(w,Math.ceil(enemyH*(game.size+.6)/(game.size*.812+.85)))
+ const scale=fitBoard(localCam,0,w,ownH)
+ const enemyScale=fitBoard(spectator,offset,enemyW,enemyH)
+ wideCam.quaternion.copy(localCam.quaternion)
+ Object.assign(split,{w,h:ownH,y:controls,enemyH,enemyW,enemyY:h-mineTop,scale,enemyScale})
+ eyes.aspect=w/ownH;eyes.fov=86;eyes.updateProjectionMatrix()
+ $('#footing').style.bottom=(controls+4)+'px'
+ arcCam.left=-w/2;arcCam.right=w/2;arcCam.top=h/2;arcCam.bottom=-h/2;arcCam.updateProjectionMatrix()
+}
 function layoutDuel(w,h){
+ stacked=w<=780&&h>w&&h>560
+ document.body.classList.toggle('stacked',stacked)
+ for(const el of [$('#mine'),$('#theirs')]){el.style.top='';el.style.left=''}
+ if(stacked)return layoutPortrait(w,h)
  if(first){layoutFirst(w,h);$('#mine').style.left='25%';$('#theirs').style.left='75%';return}
  const land=h<=560,top=land?60:w<=780?140:110,bottom=land?104:touch.matches?205:130
  const scale=Math.min(w/(2*offset),Math.max(95,h-top-bottom)/(.82*game.size+.8))
@@ -588,6 +619,19 @@ function battleFrame(t,dt){
  for(const o of flight.values()){
   const {s,end}=o.userData,a=field(s.side)[s.from],b=field(1-s.side)[s.to]
   let u=Math.max(0,Math.min(1,1-(end-t)/950))
+  if(stacked){
+   const point=c=>{
+    const remote=c.x>game.size/2,scale=remote?split.enemyScale:split.scale
+    return [(c.x-(remote?offset:0))*scale,(remote?split.enemyY+split.enemyH/2:split.y+split.h/2)-innerHeight/2-c.z*scale*.812]
+   }
+   const [ax,ay]=point(a),[bx,by]=point(b)
+   if(o.parent!==overlay)overlay.add(o)
+   const arc=Math.sin(Math.PI*u)
+   o.position.set(ax+(bx-ax)*u+arc*innerWidth*.1,ay+(by-ay)*u,0)
+   o.scale.setScalar(26+arc*28);o.rotation.z=6*u
+   continue
+  }
+  if(o.parent!==scene){scene.add(o);o.scale.setScalar(1.38)}
   o.position.set(a.x+(b.x-a.x)*u,.52+Math.sin(Math.PI*u)*game.size*.38,a.z+(b.z-a.z)*u)
   o.rotation.z=6*u
   if(!paused&&u<1&&rand()<.65){
@@ -605,7 +649,7 @@ function battleFrame(t,dt){
  $('#hint').textContent=closed?'房間已關閉':paused?'等待重連':wait?'探索冷卻 '+(wait/1000).toFixed(1)+' 秒':current.open?'此格已開啟':'挖出地雷攻擊對手　·　每 2.5 秒探索一次'
  wideCam.position.x=offset/2+shake*(rand()-.5)*.25
  if(night)lightNight(r)
- if(first)renderFirst(t);else renderer.render(scene,wideCam)
+ if(first)renderFirst(t);else if(stacked)renderSplit(localCam);else renderer.render(scene,wideCam)
 }
 
 
@@ -645,7 +689,7 @@ function syncMotion(t){
  lastMove=t;lastX=glide.x;lastZ=glide.z;request('move')
 }
 canvas.addEventListener('pointerdown',e=>{
- if(!first||modal.open||e.clientX>split.w||drag||paused)return
+ if(!first||modal.open||e.clientX>split.w||(stacked&&(innerHeight-e.clientY<split.y||innerHeight-e.clientY>split.y+split.h))||drag||paused)return
  drag={id:e.pointerId,x:e.clientX,y:e.clientY}
  canvas.setPointerCapture(e.pointerId)
 })
@@ -689,15 +733,22 @@ function renderFirst(t){
  const tileInfo=current.open?(current.n?'周圍有 '+current.n+' 顆雷':'空地'):'未探索'
  const text='腳下 '+coord+' · '+tileInfo+'　｜　拖曳轉頭'
  if($('#footing').textContent!==text)$('#footing').textContent=text
+ renderSplit(eyes)
+}
+function renderSplit(camera){
+ const {w,h,y,enemyY,enemyW,enemyH}=split
  renderer.autoClear=false
  renderer.setScissorTest(false);renderer.clear()
  renderer.setScissorTest(true)
  renderer.setViewport(0,y,w,h);renderer.setScissor(0,y,w,h)
- staff.visible=true
- renderer.render(scene,eyes)
- staff.visible=false
- renderer.setViewport(w,y,innerWidth-w,h);renderer.setScissor(w,y,innerWidth-w,h)
+ if(first)staff.visible=true
+ if(stacked&&!first)localCam.position.x=shake*(rand()-.5)*.25
+ renderer.render(scene,camera)
+ if(first)staff.visible=false
+ const rect=stacked?[Math.floor((w-enemyW)/2),enemyY,enemyW,enemyH]:[w,y,innerWidth-w,h]
+ renderer.setViewport(...rect);renderer.setScissor(...rect)
  renderer.render(scene,spectator)
  renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight)
+ if(stacked&&flight.size){renderer.clearDepth();renderer.render(overlay,arcCam)}
  renderer.autoClear=true
 }
