@@ -55,7 +55,18 @@ export function wizard(){
  for(let s of [-1,1])loft(hand,[[.04,1.07],[.033,1.15,s*.102],[.023,1.25,s*.14],[0,1.36,s*.126]],brass).position.set(.405,0,.24)
  loft(hand,[[0,1.13],[.094,1.26],[.075,1.33],[0,1.46]],gem,p=>p,0x13bfff,6).position.set(.405,0,.24)
  halo(hand,0x28edff,.65,.405,1.3,.26)
- return {root,body,hand}
+ const robes=new Map()
+ function outfit(scout){
+  if(!robes.has(scout)){
+   const colors=scout?['#061746','#259ce9','#16357e']:['#490f26','#fa4d48','#8f1027']
+   robes.set(scout,cloth([[0,colors[0]],[.1,colors[1]],[.14,'#ffda83'],[.2,colors[2]],[.45,colors[1]],[1,colors[0]]],true))
+  }
+  root.traverse(o=>{
+   const m=o.material
+   if(m&&(m.map===fabric||m.map===hat||[...robes.values()].includes(m.map)))m.map=robes.get(scout)
+  })
+ }
+ return {root,body,hand,outfit}
 }
 export function orb(bomb){
  let group=new T.Group(),map=cloth(bomb?[[0,'#11071d'],[.5,'#401522'],[.6,'#fa4423'],[.65,'#160821'],[1,'#6c2b18']]:[[0,'#ac002d'],[.5,'#ff071b'],[.8,'#ff7861'],[1,'#fff']])

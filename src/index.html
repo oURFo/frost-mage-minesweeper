@@ -107,14 +107,31 @@ body.stacked #versus{background:none}
 .stacked #hint{bottom:min(18.4dvh,149px)}
 .stacked footer{bottom:5dvh}.stacked #moveKeys{display:none}
 .stacked #banner{top:54%}
+
+#modes #solo{width:min(40vw,208px)}
+#modes #coop{background:linear-gradient(#2cbdab,#0c5666);box-shadow:inset 0 0 0 3px #133956,0 5px 0 #071d35,0 0 22px #73f3ec44}
+#teamInfo{margin:0 0 16px;font-size:clamp(13px,3.5vw,17px);text-shadow:0 2px 4px #001433}
+#stock{color:#ffe6a3}#sizes:has(#teamInfo:not([hidden])) #pickTitle{white-space:nowrap}
+#teamGuide{width:auto;height:auto;white-space:nowrap;margin-top:8px;padding:6px 17px;border-radius:19px;font-size:15px;background:#0a2245e8;color:#adffef;border:1px solid #7edde6}
+#teamHud,#power{position:fixed;left:50%;transform:translateX(-50%);pointer-events:none;z-index:2;display:flex;align-items:center;border-radius:18px;border:1px solid #bcddf488;background:#071b39ed;box-shadow:0 4px 18px #03142a77;white-space:nowrap}
+#teamHud{top:67px;padding:8px 18px;gap:16px;font-size:16px}
+#teamHud span{border-left:1px solid #8bb2dc77;padding-left:14px}#ammo{color:#ffe59c}
+#power{width:min(310px,82vw);height:30px;bottom:116px;background:linear-gradient(90deg,#146574,#105181 33%,#324890 33%,#623d96 66%,#97442e 66%,#aa6328);border-color:#ffe5ad}
+#power span{flex:1;text-align:center;font:bold 15px system-ui;text-shadow:0 1px 3px #000}
+#power i{position:absolute;width:5px;height:40px;border-radius:4px;background:#fff8de;box-shadow:0 0 9px #ffdf73,0 0 3px #241226;transform:translateX(-50%)}
+.team #dig{width:min(42vw,245px)}.team #hint{font-size:14px}
+@media(max-width:780px),(pointer:coarse){#teamHud{top:58px;font-size:14px;gap:9px;padding:7px 12px}#teamHud span{padding-left:9px}#power{bottom:201px}.team #hint{font-size:12px}.team #moveKeys{display:none}}
+@media(max-height:560px){.team.duo nav{margin:0 6px 0 auto}#teamHud{top:7px;left:8px;transform:none;gap:6px;padding:6px 8px;font-size:12px}#teamHud span{padding-left:6px}#power{bottom:31px;width:42vw}.team #dig{width:20vw}.team.duo #hint{bottom:1vh;left:22%;width:56%;font-size:11px}#teamInfo{margin:0 0 7px;font-size:12px}#teamGuide{margin:2px;padding:3px 10px;font-size:12px}}
 </style><body class="menu"><main id="menu">
 <div id="title"><div class="trim">❄　霜雪之境　❄</div><strong>魔法踩地雷</strong></div>
 <div id="choices"><div id="modes">
-<button class="action" id="solo">單人模式</button>
+<div><button class="action" id="solo">單人模式</button><button class="action" id="coop">合作模式</button></div>
 <div><button class="action" id="host">雙人模式</button><button class="action" id="join">加入房間</button></div>
 <button id="duelGuide" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/></svg>雙人玩法</button>
-</div><div id="sizes" hidden><div class="trim" id="pickTitle">選擇難度</div><div id="levels" role="group" aria-label="選擇難度"></div><div id="variants" hidden><div id="variantList" role="group" aria-label="雙人玩法模式"></div><div id="variantNote" aria-live="polite"></div></div><button id="start" class="action"><svg viewBox="0 0 24 24"><path d="M12 1L15 9L22 12L15 15L12 23L9 15L2 12L9 9Z" fill="#fff4bf"/></svg>開始冒險</button><button id="back">返回</button></div></div>
+</div><div id="sizes" hidden><div class="trim" id="pickTitle">選擇難度</div><div id="levels" role="group" aria-label="選擇難度"></div><div id="teamInfo" hidden><strong id="stock"></strong>　·　隨機分工，合力清除所有地雷<br><button id="teamGuide">排雷搭檔玩法</button></div><div id="variants" hidden><div id="variantList" role="group" aria-label="雙人玩法模式"></div><div id="variantNote" aria-live="polite"></div></div><button id="start" class="action"><svg viewBox="0 0 24 24"><path d="M12 1L15 9L22 12L15 15L12 23L9 15L2 12L9 9Z" fill="#fff4bf"/></svg>開始冒險</button><button id="back">返回</button></div></div>
 </main>
+<div id="teamHud" hidden><b id="role"></b><span id="leftMines"></span><span id="ammo"></span></div>
+<div id="power" hidden><span>1 格</span><span>2 格</span><span>3 格</span><i></i></div>
 <div id="versus" hidden><div class="hp" id="mine"><strong>我方</strong><span></span><meter></meter><small></small></div><div class="hp" id="theirs"><strong>對手</strong><span></span><meter></meter><small></small></div></div>
 <div id="footing" hidden></div><div id="banner" hidden></div>
 <div id="stick" role="group" aria-label="四向移動搖桿"><svg viewBox="0 0 100 100"><path d="M50 8L58 18H42ZM50 92L42 82H58ZM8 50L18 42V58ZM92 50L82 58V42Z"/></svg><i></i></div>

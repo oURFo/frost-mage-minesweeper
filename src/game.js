@@ -7,6 +7,8 @@ const $=s=>document.querySelector(s), scene=new T.Scene(),cam=new T.PerspectiveC
 document.body.append(canvas)
 const skyLight=new T.HemisphereLight(0xfffaff,0x95baff,1.78);scene.add(skyLight)
 let sun=new T.DirectionalLight(0xfff6e5,1.86);sun.position.set(-5,9,4);scene.add(sun)
+import {Partners,validPartners,aim,axes,power,supply} from './partners.js'
+let coop=false,charging=null,facing='w',impactAt=-Infinity,impactCell,shotEnd,teamArt
 let first=false,night=false,duo=false,game,cells=[],selected=1
 const mage=wizard(),fx=[],rand=Math.random,board=new T.Group()
 scene.add(board)
@@ -14,6 +16,7 @@ const touch=matchMedia('(max-width:780px),(pointer:coarse)')
 touch.onchange=()=>{resize();if(game)hud()}
 function select(i){
  selected=i
+ $('#stock').textContent=supply(i)+' 顆手雷'
  for(let [k,b] of Array.from($('#levels').children).entries())b.setAttribute('aria-pressed',i===k)
 }
 levels.forEach(({name,size,mines},i)=>{
@@ -88,9 +91,10 @@ function resize(){
  cam.position.set(0,.72+dist*.41,dist*.912);cam.lookAt(0,.72,0);cam.setViewOffset(w,h,0,(h-top-bottom)/2,w,h)
  return
  }
- if(duo){layoutDuel(w,h);return}
+ if(duo&&!coop){layoutDuel(w,h);return}
  let n=game.size,land=h<=560,side=land&&touch.matches
  let top=land?50:narrow?112:88,bottom=side?12:touch.matches?205:land?65:Math.max(130,h*.15)
+ if(coop){top=land?65:118;bottom=land?68:touch.matches?221:164}
  let room=Math.max(100,h-top-bottom),width=side?w*.48:w*.94
  let dist=Math.max(n*.85*h/room,n*h/width)/.516+n*.297
  cam.position.set(0,dist*.81,dist*.586);cam.lookAt(0,0,0)
@@ -206,6 +210,7 @@ function mark(){
  sound(a.flag?490:880,.42,.08,a.flag?980:440);hud()
 }
 function dig(){
+ if(coop)return teamAction()
  if(duo)return request('dig')
  if(busy||game.end||current.flag)return
  let a=current
@@ -228,11 +233,20 @@ function dig(){
 }
 $('#mark').onclick=mark;$('#dig').onclick=dig
 function syncCell(){
- if(current!==glide.cell){current=glide.cell;if(duo&&!first)request("move");hud()}
+ if(current!==glide.cell){
+  if(coop){
+   const dx=glide.cell.x-current.x,dz=glide.cell.z-current.z
+   facing=dx?(dx>0?'d':'a'):(dz>0?'s':'w')
+  }
+  current=glide.cell;if(duo&&!first)request("move");hud()}
 }
 function press(source,key){
  if(duo&&(locked||paused||closed))return
  if(!game||modal.open||busy||game.end)return
+ if(coop){
+  facing=key
+  if(charging!==null)return
+ }
  glide.press(source,key,performance.now())
  syncCell()
 }
@@ -245,6 +259,7 @@ window.onkeydown=e=>{
  if(['w','a','s','d'].includes(k)||first&&['arrowleft','arrowright'].includes(k)){e.preventDefault();press(k,k)}
  if(space||k==='e'||e.code==='KeyE')dig()
  if(!duo&&k==='f')mark()
+ if(coop&&k==='f'&&view.scout===side)teamAction()
 }
 window.onkeyup=e=>glide?.release(e.key.toLowerCase())
 const pad=$('#stick'),knob=$('#stick i')
@@ -316,7 +331,7 @@ renderer.setAnimationLoop(t=>{
  }
  for(let i=fx.length-1;i>=0;i--){let f=fx[i],v=Math.max(0,(t-f.start)/1000/f.d);if(v>=1){scene.remove(f.o);if(f.dispose){f.o.material.dispose();if(f.o.isMesh)f.o.geometry.dispose()}fx.splice(i,1)}else f.step(v)}
  for(let i=0;i<flakes.length;i+=3){flakes[i]+=.12*dt*Math.sin(t*.001+i);flakes[i+1]-=dt*(.35+i%7*.11);if(flakes[i+1]<0)flakes[i+1]=11}
- sg.attributes.position.needsUpdate=true;shake=Math.max(0,shake-dt*1.35);cam.position.x=shake*(rand()-.5)*.39;if(duo)battleFrame(t,dt);else renderer.render(scene,cam)
+ sg.attributes.position.needsUpdate=true;shake=Math.max(0,shake-dt*1.35);cam.position.x=shake*(rand()-.5)*.39;if(coop)teamFrame(t,dt);else if(duo)battleFrame(t,dt);else renderer.render(scene,cam)
 })
 
 
@@ -343,10 +358,13 @@ modes.forEach((mode,i)=>{
  $('#variantList').append(b)
 })
 chooseMode(0)
-function sizes(host){
- $('#variants').hidden=!host
+function sizes(host,partners=false){
+ if(partners)variant='partners'
+ else if(variant==='partners')chooseMode(0)
+ $('#teamInfo').hidden=!partners
+ $('#variants').hidden=!host||partners
  hosting=host;$('#modes').hidden=true;$('#sizes').hidden=false
- $('#pickTitle').textContent=host?'雙人模式 · 選擇棋盤':'選擇難度'
+ $('#pickTitle').textContent=partners?'合作模式 · 排雷搭檔':host?'雙人模式 · 選擇棋盤':'選擇難度'
  $('#start').lastChild.textContent=host?'開局':'開始冒險';resize()
 }
 function showDuelGuide(){
@@ -358,6 +376,8 @@ function showDuelGuide(){
 $('#duelGuide').onclick=showDuelGuide
 $('#solo').onclick=()=>sizes(false)
 $('#host').onclick=()=>sizes(true)
+$('#coop').onclick=()=>sizes(true,true)
+$('#teamGuide').onclick=teamGuide
 $('#back').onclick=()=>{$('#modes').hidden=false;$('#sizes').hidden=true;resize()}
 $('#start').onclick=()=>hosting?room(true,code()):begin()
 function box(title,html,buttons){
@@ -395,7 +415,7 @@ function room(host,id){
  link=connect(host,id,{
   wait(key){
    const spec=levels[selected]
-   box('等待好友加入',modes.find(v=>v.id===variant).label+'<br>'+spec.size+' × '+spec.size+'　·　每人 '+startingHP(spec.mines)+' HP<code id="code"></code>將配對碼傳給好友。<br>雙方連線後倒數 3 秒開局。',[['取消',cancelRoom],['複製配對碼',async e=>{
+   box('等待好友加入',(variant==='partners'?'排雷搭檔<br>'+spec.size+' × '+spec.size+'　·　'+supply(selected)+' 顆手雷':modes.find(v=>v.id===variant).label+'<br>'+spec.size+' × '+spec.size+'　·　每人 '+startingHP(spec.mines)+' HP')+'<code id="code"></code>將配對碼傳給好友。<br>雙方連線後倒數 3 秒開局。',[['取消',cancelRoom],['複製配對碼',async e=>{
     try{await navigator.clipboard.writeText(key);e.target.textContent='已複製'}catch{window.getSelection().selectAllChildren($('#code'));e.target.textContent='請手動複製'}
    }]])
    $('#code').textContent=key
@@ -404,13 +424,13 @@ function room(host,id){
    paused=false;pending=false;lastTick=performance.now()
    if(host){if(resume)broadcast({resume:true});else newRound()}
   },
-  pause(){paused=true;stopInput();showBanner('連線中斷，正在重連…')},
+  pause(){paused=true;charging=null;stopInput();showBanner('連線中斷，正在重連…')},
   end:ended,
   data(m){
    if(host){
     if(m.round!==round)return
     if(m.t==='vote')vote(1)
-    if(m.t==='act'&&['move','dig'].includes(m.kind))command(1,m.kind,m.i,m.point)
+    if(m.t==='act'&&(coop?['move','mark','throw']:['move','dig']).includes(m.kind))command(1,m.kind,m.i,m.point)
    }else if(m.t==='state'&&validSnapshot(m)){
      renderState(m)
    }
@@ -419,8 +439,9 @@ function room(host,id){
 }
 function validSnapshot(m){
  const spec=levels[m.level]
- if(!modes.some(v=>v.id===m.mode)||round&&m.mode!==variant)return false
+ if((m.mode!=='partners'&&!modes.some(v=>v.id===m.mode))||round&&m.mode!==variant)return false
  if(!Number.isInteger(m.level)||!spec||!Number.isSafeInteger(m.round)||m.round<Math.max(1,round)||m.round>round+1)return false
+ if(m.mode==='partners')return validPartners(m,spec)
  const idx=i=>Number.isInteger(i)&&i>=0&&i<spec.size**2
  const player=i=>i===0||i===1
  const count=n=>Number.isInteger(n)&&n>=0&&n<=spec.mines
@@ -432,28 +453,29 @@ function validSnapshot(m){
 }
 function newRound(){
  clock=0;lastTick=performance.now();deadline=0;nextStart=3000
- match=new Duel(selected,round+1,variant)
+ match=variant==='partners'?new Partners(selected,round+1,round?1-match.scout:undefined):new Duel(selected,round+1,variant)
  broadcast()
 }
 function broadcast(extra={}){
- const m={t:'state',...match.state(clock),wait:Math.max(0,nextStart-clock),limit:Math.max(0,deadline-clock),...extra}
- link.send(m);renderState(m)
+ const data={t:'state',wait:Math.max(0,nextStart-clock),limit:Math.max(0,deadline-clock),...extra}
+ const m={...data,...match.state(clock,0)}
+ link.send(match instanceof Partners?{...data,...match.state(clock,1)}:m);renderState(m)
 }
 function command(who,kind,i,point){
  if(!match||paused||closed||clock<nextStart||match.settling)return
  advanceClock()
  if(match.settling)return
  const ok=match.act(who,kind,i,clock,point)
- if(ok||kind==='dig')broadcast({action:ok?{who,kind,i}:null,ack:kind==='dig'?who:null})
+ if(ok||kind==='dig'||kind==='throw')broadcast({action:ok?{who,kind,i}:null,ack:kind==='dig'||kind==='throw'?who:null})
 }
-function request(kind){
+function request(kind,teamPoint){
  if(!duo||paused||locked||closed||modal.open)return
  const i=current.i
  if(kind==='dig'){
   if(pending||performance.now()<nextDig||current.open)return
   pending=true;if(!first)stopInput()
  }
- const point=first?{x:glide.x,z:glide.z}:undefined
+ const point=first?{x:glide.x,z:glide.z}:teamPoint
  if(hosting)command(0,kind,i,point)
  else link.send({t:'act',round,kind,i,point})
 }
@@ -467,10 +489,10 @@ function showBanner(text){
 }
 function resultBox(){
  const agreed=view.votes[side],friend=view.votes[1-side]
- const title=view.result===2?'平手':view.result===side?'勝利！':'敗北'
+ const title=coop?(view.result?'排雷成功！':'手雷耗盡'):view.result===2?'平手':view.result===side?'勝利！':'敗北'
  const buttons=[['退出房間',leave]]
  if(!agreed)buttons.unshift(['再來一局',()=>{if(hosting)vote(0);else link.send({t:'vote',round})}])
- box(title,'我方 '+view.players[side].hp+' HP　·　對手 '+view.players[1-side].hp+' HP<br>'+
+ box(title,(coop?'剩餘地雷 '+view.mines+'　·　手雷 '+view.ammo+'<br>再戰將交換角色<br>':'我方 '+view.players[side].hp+' HP　·　對手 '+view.players[1-side].hp+' HP<br>')+
   (agreed?'等待好友同意':friend?'好友邀請你再戰':'要再來一局嗎？')+'　<span id="seconds"></span>',buttons)
 }
 function advanceClock(){
@@ -557,6 +579,7 @@ function updateTile(c,value){
  if(c.n){number(c);if(c.x>game.size/2)c.num.layers.set(1);c.num.quaternion.copy(wideCam.quaternion);c.num.position.set(c.x,.2,c.z)}
 }
 function renderState(m){
+ if(m.mode==='partners')return teamState(m)
  const now=performance.now(),fresh=round!==m.round,prev=view
  view=m
  if(fresh){
@@ -752,3 +775,162 @@ function renderSplit(camera){
  if(stacked&&flight.size){renderer.clearDepth();renderer.render(overlay,arcCam)}
  renderer.autoClear=true
 }
+
+function teamGuide(){
+ charging=null
+ box('排雷搭檔',`<span class="guide" tabindex="0">
+ <span class="lead">共用一張棋盤，中央安全區自動打開。走過地雷不會引爆，沒有 HP。</span>
+ <b>藍袍・偵查</b>只有你能看見數字。站到目標上按標記或 F，放置紅色十字準心。新標記取代舊的，原地再按可取消。偵查不能開格。
+ <b>紅袍・排雷</b>移動決定面向，金色箭頭指向前方。按擲出、E 或空白鍵開始蓄力，再按一次向前投出 1～3 格。蓄力時用方向搖桿或 WASD 原地轉向，金色光圈顯示落點。落點越界時不消耗手雷。
+ <b>共同目標</b>清除全部地雷就獲勝。空白格會連鎖展開，拆雷後數字會更新。投到已開格仍會消耗手雷。爆炸只會把附近法師彈起。手雷用完仍有地雷就失敗。
+ <span>入門至極限分別有 10、20、32、45、68 顆手雷。再戰會交換角色。</span></span>`,[[coop?'繼續合作':'返回',()=>modal.close()]])
+ modal.oncancel=null
+ $('.guide').focus({preventScroll:true})
+}
+function teamAction(){
+ if(locked||paused||closed||modal.open||pending)return
+ if(view.scout===side){request('mark');return}
+ if(view.shot||!view.ammo)return
+ if(charging===null){
+  stopInput();charging=performance.now();sound(480,.2,.04,860);return
+ }
+ const {range}=power(performance.now()-charging)
+ if(!aim(game,current,facing,range)){sound(180,.16);return}
+ charging=null;pending=true
+ request('throw',{key:facing,range})
+}
+function teamProps(){
+ const symbol=(type,size)=>{
+  const texture=paint(c=>{
+   c.translate(128,128)
+   c.beginPath()
+   if(type==='arrow'){
+    c.moveTo(-78,58);c.lineTo(0,-60);c.lineTo(78,58)
+   }else{
+    c.arc(0,0,82,0,Math.PI*2)
+    if(type==='mark')for(let i=0;i<4;i++){
+     c.rotate(Math.PI/2);c.moveTo(0,30);c.lineTo(0,115)
+    }
+   }
+   c.lineCap='round';c.lineJoin='round'
+   for(const [width,col] of [[25,'#281026'],[16,type==='mark'?'#ff1644':'#ffbc26'],[5,type==='mark'?'#ffb7a6':'#fffce0']]){
+    c.lineWidth=width;c.strokeStyle=col;c.stroke()
+   }
+  })
+  const obj=decal(texture,size)
+  obj.material.depthTest=false;obj.renderOrder=type==='mark'?9:8
+  return obj
+ }
+ const orb=bomb();scene.add(orb)
+ return {orb,mark:symbol('mark',1.12),arrow:symbol('arrow',.64),spot:symbol('spot',1.26)}
+}
+function teamState(m){
+ const now=performance.now(),fresh=m.round!==round,prev=view
+ view=m
+ const scout=m.scout===side
+ if(fresh){
+  round=m.round;selected=m.level;variant=m.mode;duo=coop=true;pending=false
+  facing=side?'a':'d';charging=null;impactAt=-Infinity
+  document.body.classList.add('duo','team')
+  $('#teamHud').hidden=false
+  if(!rival){rival=wizard();scene.add(rival.root)}
+  teamArt??=teamProps()
+  begin()
+  mage.outfit(scout);rival.outfit(!scout)
+  const friend=cells[m.players[1-side].pos]
+  rival.root.position.set(friend.x,.25,friend.z)
+  $('#home').onclick=()=>box('離開合作？','離開後雙方都會退出房間。',[['繼續',()=>modal.close()],['退出房間',leave]])
+  $('#help').onclick=teamGuide
+  $('#role').textContent=scout?'藍袍・偵查':'紅袍・排雷'
+  $('#role').style.color=scout?'#7be5ff':'#ff9d90'
+  $('#dig').innerHTML='<span></span><kbd>'+(scout?'F':'E / 空白鍵')+'</kbd>'
+ }
+ if(fresh||m.resume){
+  current=cells[m.players[side].pos];glide=new Glide(game,current);charging=null;pending=false
+ }
+ if(m.ack===side)pending=false
+ locked=!!m.wait||m.result!==null
+ if(locked){charging=null;stopInput()}
+ remaining=now+(m.result!==null?m.limit:m.wait)
+ $('#leftMines').textContent='地雷 '+m.mines
+ $('#ammo').textContent='手雷 '+m.ammo+' / '+supply(selected)
+ cells.forEach((c,i)=>{
+  const n=m.cells[i]
+  if(c.value===n)return
+  c.value=n;c.open=c.down=n>=0;c.cap.visible=!c.open
+  if(c.num){board.remove(c.num);c.num=null}
+  c.n=scout?Math.max(0,n):0
+  if(c.n)number(c)
+ })
+ if(m.shot){
+  shotEnd=now+m.shot.left
+  if(!prev?.shot){if(!scout)casting=now;sound(340,.48,.06,990)}
+ }
+ if(m.action?.kind==='mark')sound(720,.25,.055,1140)
+ if(m.hits?.length){
+  const hit=m.hits[0]
+  lastHitMine=hit.mine;impactAt=now;impactCell=cells[hit.i]
+  burst(impactCell,true)
+  if(hit.mine)sound(780,.8,.09,1460)
+ }
+ if(m.result!==null){
+  if(prev?.result==null){
+   const id=round
+   setTimeout(()=>{if(!closed&&id===round)resultBox()},950)
+  }else resultBox()
+ }
+}
+function teamFrame(t,dt){
+ const scout=view.scout===side,friend=cells[view.players[1-side].pos],r=rival.root
+ const {orb,mark,arrow,spot}=teamArt
+ const same=friend===current
+ const step=Math.min(1,dt*5.3/(Math.hypot(friend.x-r.position.x,friend.z-r.position.z)||1))
+ r.position.x+=(friend.x-r.position.x)*step;r.position.z+=(friend.z-r.position.z)*step
+ r.position.y=(friend.open?.17:.34)+.04*Math.sin(t*.003)
+ r.rotation.y=.22
+ if(same){mage.root.position.x-=.23;r.position.x=friend.x+.23}
+ const u=(t-impactAt)/850
+ for(const [actor,c] of [[mage,current],[rival,friend]]){
+  const jump=u>=0&&u<1&&Math.hypot(c.x-impactCell.x,c.z-impactCell.z)<=1.5?u:0
+  actor.body.rotation.z=jump*Math.PI*2
+  actor.root.position.y+=jump*(1-jump)*8
+ }
+ if(friend.num&&friend!==current)friend.num.position.set(friend.x+.34,.19,friend.z+.34)
+ mark.visible=view.mark!==null
+ if(mark.visible){
+  const c=cells[view.mark]
+  mark.position.set(c.x,.26+.05*Math.sin(t*.006),c.z)
+ }
+ orb.visible=!!view.shot
+ if(view.shot){
+  const a=cells[view.shot.from],b=cells[view.shot.to],q=T.MathUtils.clamp(1-(shotEnd-t)/750,0,1)
+  orb.position.set(a.x+(b.x-a.x)*q,.28+.75*(1-q)+7*q*(1-q),a.z+(b.z-a.z)*q)
+  orb.rotation.z=q*7
+ }
+ const active=charging!==null
+ const {fraction,range}=power(active?Math.max(0,t-charging):0)
+ const [dx,dz]=axes[facing],target=aim(game,current,facing,range)
+ arrow.visible=!scout&&!view.shot
+ arrow.position.set(current.x+dx*.55,.3,current.z+dz*.55)
+ arrow.rotation.z=Math.atan2(-dx,-dz)
+ spot.visible=active&&!!target
+ if(spot.visible)spot.position.set(target.x,.21,target.z)
+ $('#power').hidden=!active
+ if(active)$('#power i').style.left=fraction*100+'%'
+ $('#dig').disabled=locked||paused||pending||(!scout&&!!view.shot)
+ const label=scout?(current.i===view.mark?'取消標記':'標記'):active?'投出 '+range+' 格':'擲出'
+ if($('#dig span').textContent!==label)$('#dig span').textContent=label
+ let hint=scout?'在腳下放置十字準心，指引搭檔':'沿金色箭頭擲出　·　按兩次投擲'
+ if(!scout&&view.shot)hint='手雷飛行中…'
+ else if(active)hint=target?(target.open?'落點已開啟，仍會消耗手雷':'再按一次投出　·　移動鍵可轉向'):'落點越界，請轉向或降低力道'
+ else if(t-impactAt<1650)hint=lastHitMine?'成功拆除地雷！':'未命中地雷'
+
+ if($('#hint').textContent!==hint)$('#hint').textContent=hint
+ if(!paused&&!closed){
+  const s=Math.max(0,Math.ceil((remaining-t)/1000))
+  showBanner(locked&&view.result===null?(scout?'偵查':'排雷')+'　'+(s||'開始'):'')
+  if($('#seconds'))$('#seconds').textContent=s+' 秒'
+ }
+ renderer.render(scene,cam)
+}
+let lastHitMine=false

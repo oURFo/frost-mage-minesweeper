@@ -143,3 +143,58 @@ for(const level of levels.keys()){
  }
 }
 console.log('Free movement, underfoot digging and night visibility passed')
+
+import {Partners,supply,power,aim,validPartners} from './src/partners.js'
+assert.deepEqual(levels.map((_,i)=>supply(i)),[10,20,32,45,68])
+assert.deepEqual([0,350,710,900,1350,1770].map(t=>power(t).range),[1,2,3,3,2,1])
+for(const level of levels.keys())for(const scout of [0,1]){
+ const m=new Partners(level,1,scout),b=m.b,red=1-scout
+ const blue=m.players[scout],player=m.players[red]
+ const snapshot=viewer=>({...m.state(0,viewer),wait:0,limit:0})
+ assert.ok(validPartners(snapshot(scout),levels[level]))
+ assert.ok(snapshot(scout).cells.some(n=>n>0))
+ assert.ok(snapshot(red).cells.every(n=>n===0||n===-1))
+ assert.ok(!m.act(scout,'dig',blue.pos,0))
+ assert.ok(!m.act(scout,'throw',blue.pos,0,{key:'s',range:1}))
+ assert.ok(!m.act(red,'mark',player.pos,0))
+ assert.ok(m.act(scout,'mark',blue.pos,0))
+ const old=blue.pos
+ assert.ok(m.act(scout,'move',old+b.size,0))
+ assert.ok(m.act(scout,'mark',blue.pos,0))
+ assert.equal(m.mark,blue.pos)
+ assert.ok(m.act(scout,'mark',blue.pos,0))
+ assert.equal(m.mark,null)
+ assert.equal(aim(b,b.cells[0],'w',1),null)
+ assert.ok(!m.act(red,'throw',player.pos,0,{key:'d',range:4}))
+ assert.equal(m.ammo,supply(level))
+ m.ammo=b.mines
+ let t=0
+ for(const cell of b.cells.filter(c=>c.mine)){
+  const key=cell.i%b.size?'d':'a'
+  player.pos=cell.i+(key==='d'?-1:1)
+  const shot=()=>m.act(red,'throw',player.pos,t,{key,range:1})
+  assert.ok(shot());assert.ok(!shot())
+  assert.equal(m.tick(t+749).length,0)
+  assert.equal(m.result,null)
+  assert.equal(m.tick(t+750)[0].mine,true)
+  assert.ok(cell.open&&!cell.mine)
+  for(const c of b.near(cell))assert.equal(c.n,b.near(c).filter(n=>n.mine).length)
+  t+=800
+ }
+ assert.equal(m.ammo,0);assert.equal(m.result,1)
+ assert.equal(m.vote(0),false);assert.equal(m.vote(1),true)
+ const fail=new Partners(level,2,1-scout)
+ fail.ammo=1
+ assert.ok(fail.act(scout,'throw',fail.players[scout].pos,0,{key:scout?'a':'d',range:1}))
+ assert.equal(fail.result,null);fail.tick(750);assert.equal(fail.result,0)
+}
+{
+ const m=new Partners(0,1,0),b=m.b
+ for(const c of b.cells){c.open=false;c.mine=false;c.n=0}
+ b.cells[0].mine=true;b.mines=1
+ for(const c of b.near(b.cells[0]))c.n++
+ assert.ok(m.act(1,'throw',m.players[1].pos,0,{key:'a',range:1}))
+ m.tick(750);assert.equal(b.cells.filter(c=>c.open).length,48)
+ assert.equal(m.result,null)
+}
+console.log('Partners: roles, reticle, supply, charge, chain, clues, final throw and votes passed')
