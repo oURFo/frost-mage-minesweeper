@@ -84,16 +84,28 @@ dialog:has(.guide) p{margin:12px 0 8px}
 @media(max-width:780px),(pointer:coarse){#moveKeys{display:none}}
 @media(max-width:780px) and (pointer:fine) and (min-height:561px){#moveKeys{display:block;left:6vw;bottom:140px;width:138px;font-size:13px;text-align:center}#moveKeys span{display:inline;margin-right:7px}#moveKeys kbd{display:inline;background:none;border:none;box-shadow:none;font:600 14px monospace}}
 @media(max-height:560px) and (min-width:781px) and (pointer:fine){#moveKeys{bottom:0}#moveKeys span{grid-template-columns:repeat(3,22px);gap:2px}#moveKeys kbd{height:21px;font-size:13px}#dig{width:185px}}
+#variantList{display:flex;justify-content:center;gap:10px}
+#variantList button{font-size:clamp(14px,2vw,18px);gap:7px;white-space:nowrap;border-radius:11px;width:min(29vw,185px);height:48px;color:#dfefff}
+#variantList svg{width:21px;height:21px}
+#variantList [aria-pressed=true]{color:#ffe5aa;background:linear-gradient(#2b669d,#113970);border-color:#ffdf96;box-shadow:inset 0 0 0 2px #15375b,inset 0 0 0 3px #f4cc79aa,0 0 13px #ffbf4738}
+#variantNote{margin:10px 0 17px;font-size:15px;text-shadow:0 2px 4px #020d28}
+#sizes:has(#variants:not([hidden])) #levels{margin:1.7dvh 0 2dvh}
+#footing{position:absolute;left:25%;transform:translateX(-50%);width:max-content;max-width:46%;text-align:center;pointer-events:none;color:#fff2ca;background:#071a3ede;border:1px solid #cba96c99;border-radius:10px;font:600 15px/1.6 system-ui;padding:5px 14px}
+body.night:before{background:#01071dd6;z-index:-1}
+body.night #versus{background:linear-gradient(90deg,transparent 49.91%,#51759a99 50%,transparent 50.09%)}
+body.first canvas{cursor:grab}body.first canvas:active{cursor:grabbing}
+@media(max-width:600px){#variantList{gap:6px}#variantList button{width:30vw;height:43px;padding:0;gap:3px}#variantList svg{display:none}#variantNote{font-size:13px}#footing{font-size:12px;padding:4px 7px}}
+@media(max-height:560px){#variantList button{height:31px;font-size:14px}#variantNote{margin:3px 0 6px;font-size:12px}#sizes:has(#variants:not([hidden])) #levels{margin:1.3dvh 0}#footing{font-size:12px;padding:2px 6px}}
 </style><body class="menu"><main id="menu">
 <div id="title"><div class="trim">❄　霜雪之境　❄</div><strong>魔法踩地雷</strong></div>
 <div id="choices"><div id="modes">
 <button class="action" id="solo">單人模式</button>
 <div><button class="action" id="host">雙人模式</button><button class="action" id="join">加入房間</button></div>
 <button id="duelGuide" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/></svg>雙人玩法</button>
-</div><div id="sizes" hidden><div class="trim" id="pickTitle">選擇難度</div><div id="levels" role="group" aria-label="選擇難度"></div><button id="start" class="action"><svg viewBox="0 0 24 24"><path d="M12 1L15 9L22 12L15 15L12 23L9 15L2 12L9 9Z" fill="#fff4bf"/></svg>開始冒險</button><button id="back">返回</button></div></div>
+</div><div id="sizes" hidden><div class="trim" id="pickTitle">選擇難度</div><div id="levels" role="group" aria-label="選擇難度"></div><div id="variants" hidden><div id="variantList" role="group" aria-label="雙人玩法模式"></div><div id="variantNote" aria-live="polite"></div></div><button id="start" class="action"><svg viewBox="0 0 24 24"><path d="M12 1L15 9L22 12L15 15L12 23L9 15L2 12L9 9Z" fill="#fff4bf"/></svg>開始冒險</button><button id="back">返回</button></div></div>
 </main>
 <div id="versus" hidden><div class="hp" id="mine"><strong>我方</strong><span></span><meter></meter><small></small></div><div class="hp" id="theirs"><strong>對手</strong><span></span><meter></meter><small></small></div></div>
-<div id="banner" hidden></div>
+<div id="footing" hidden></div><div id="banner" hidden></div>
 <div id="stick" role="group" aria-label="四向移動搖桿"><svg viewBox="0 0 100 100"><path d="M50 8L58 18H42ZM50 92L42 82H58ZM8 50L18 42V58ZM92 50L82 58V42Z"/></svg><i></i></div>
 
 <header><h1><svg viewBox="-24 -24 48 48"><g id="arm"><path d="M0 0V-22M-5-16L0-11 5-16M-6-4L0-10 6-4"/></g><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/></svg>魔法踩地雷</h1>
@@ -104,8 +116,12 @@ dialog:has(.guide) p{margin:12px 0 8px}
 <span class="live">查看說明時，對戰仍會繼續。</span>
 <span class="lead">挖出地雷，讓法師把它丟向對手！先讓對手的 HP 歸零就能獲勝。左邊是你，右邊是對手。</span>
 <span class="pairing"><b>和好友開一局</b>
-<span><strong>房主</strong>　選「雙人模式」，挑好棋盤大小後按「開局」，把六位配對碼傳給好友。</span>
+<span><strong>房主</strong>　選「雙人模式」，挑好棋盤大小和玩法後按「開局」，把六位配對碼傳給好友。</span>
 <span><strong>好友</strong>　選「加入房間」，輸入配對碼後按「加入」。兩人連線成功後倒數 3 秒開戰。</span></span>
+<b>三種對戰模式</b>
+<span><strong>經典</strong>　俯視棋盤，按一下移動一格，長按連續漂浮。</span>
+<span><strong>第一人稱</strong>　用 WASD 或搖桿自由移動，拖曳左側畫面轉頭，也能用左右方向鍵轉向。探索的是腳下格子，與視線落點無關。</span>
+<span><strong>黑夜</strong>　燈光跟著法師移動。每片棋盤只會顯示距離該法師 2.5 格內的數字。</span>
 <b>找地雷</b>
 用 WASD 或四向搖桿移動，經過地雷不會受傷。按「探索」、空白鍵或 E 打開腳下的格子，<strong>每 3 秒可探索一次</strong>。挖到空白格會連鎖打開安全區。
 <span>數字表示周圍八格還有多少顆地雷，地雷消失後數字會更新。</span>

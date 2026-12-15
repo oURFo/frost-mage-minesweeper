@@ -5,7 +5,7 @@ export function code(){
  return Array.from(crypto.getRandomValues(new Uint8Array(6)),v=>alphabet[v%32]).join('')
 }
 export function connect(host,room,ui){
- const id='frostmines-v2-'+room
+ const id='frostmines-v3-'+room
  const secret=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
  let conn,peer,partner,closed=false,started=false,offline=0,last=Date.now(),attempt=0
  function close(){

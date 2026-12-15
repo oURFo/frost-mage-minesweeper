@@ -1,17 +1,19 @@
+import {underfoot,inLight} from './modes.js'
 import {Board,levels} from './rules.js'
 
 export const startingHP = mines => Math.ceil(mines * 2 / 3)
 
 // Only the host has both mine layouts. Wire snapshots contain visible cells only.
 export class Duel {
- constructor(level,round=1){
+ constructor(level,round=1,mode='classic'){
+  this.mode=mode
   this.level=level;this.round=round
   const spec=levels[level]
   this.max=startingHP(spec.mines)
   this.players=[0,1].map(()=>{
    const b=new Board(spec),pos=(b.cells.length-1)/2
    b.seed(b.cells[pos])
-   return {b,hp:this.max,pos,ready:0}
+   return {b,hp:this.max,pos,ready:0,x:0,z:0}
   })
   this.shots=[];this.votes=[false,false];this.result=null;this.seq=0
  }
@@ -20,12 +22,17 @@ export class Duel {
   c.mine=false;b.mines--
   for(const n of b.near(c))n.n--
  }
- act(side,type,i,now){
+ act(side,type,i,now,point){
   const p=this.players[side],b=p.b,c=b.cells[i]
   if(!Number.isInteger(i)||!c||this.settling)return false
+  if(this.mode==='first'){
+   if(!point||underfoot(b,point.x,point.z)!==c)return false
+   p.x=point.x;p.z=point.z;p.pos=c.i
+   if(type==='move')return true
+  }
   if(type==='move'){
    if(!b.near(b.cells[p.pos]).includes(c)||Math.abs(c.x-b.cells[p.pos].x)+Math.abs(c.z-b.cells[p.pos].z)!==1)return false
-   p.pos=i;return true
+   p.pos=i;p.x=c.x;p.z=c.z;return true
   }
   if(i!==p.pos||c.open||c.reserved)return false
   if(type!=='dig'||p.ready>now)return false
@@ -67,9 +74,9 @@ export class Duel {
   return this.votes.every(Boolean)
  }
  state(now){
-  return {level:this.level,round:this.round,result:this.result,votes:this.votes.slice(),max:this.max,
+  return {mode:this.mode,level:this.level,round:this.round,result:this.result,votes:this.votes.slice(),max:this.max,
    shots:this.shots.map(s=>({...s,left:s.land-now})),
-   players:this.players.map(({b,pos,hp,ready})=>({pos,hp,mines:b.mines,cool:Math.max(0,ready-now),
-    cells:b.cells.map(c=>c.open?c.n:-1)}))}
+   players:this.players.map(({b,pos,hp,ready,x,z})=>({x,z,pos,hp,mines:b.mines,cool:Math.max(0,ready-now),
+    cells:b.cells.map(c=>!c.open?-1:this.mode==='night'&&!inLight(c,b.cells[pos])?0:c.n)}))}
  }
 }

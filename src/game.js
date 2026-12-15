@@ -1,12 +1,13 @@
+import {modes,FreeFlight,inLight} from './modes.js'
 import {Glide} from './glide.js'
 import * as T from './three.module.min.js'
 import {snow,paint,glow,halo,tile,wizard,orb,bomb} from './art.js'
 import {Board,levels} from './rules.js'
 const $=s=>document.querySelector(s), scene=new T.Scene(),cam=new T.PerspectiveCamera(29,1,.1,100),renderer=new T.WebGLRenderer({alpha:true,antialias:true}),canvas=renderer.domElement
 document.body.append(canvas)
-scene.add(new T.HemisphereLight(0xfffaff,0x95baff,1.78))
+const skyLight=new T.HemisphereLight(0xfffaff,0x95baff,1.78);scene.add(skyLight)
 let sun=new T.DirectionalLight(0xfff6e5,1.86);sun.position.set(-5,9,4);scene.add(sun)
-let duo=false,game,cells=[],selected=1
+let first=false,night=false,duo=false,game,cells=[],selected=1
 const mage=wizard(),fx=[],rand=Math.random,board=new T.Group()
 scene.add(board)
 const touch=matchMedia('(max-width:780px),(pointer:coarse)')
@@ -227,7 +228,7 @@ function dig(){
 }
 $('#mark').onclick=mark;$('#dig').onclick=dig
 function syncCell(){
- if(current!==glide.cell){current=glide.cell;if(duo)request("move");hud()}
+ if(current!==glide.cell){current=glide.cell;if(duo&&!first)request("move");hud()}
 }
 function press(source,key){
  if(duo&&(locked||paused||closed))return
@@ -241,7 +242,7 @@ window.onkeydown=e=>{
  const space=e.code==='Space'||k===' '
  if(space)e.preventDefault()
  if(e.repeat)return
- if(['w','a','s','d'].includes(k))press(k,k)
+ if(['w','a','s','d'].includes(k)||first&&['arrowleft','arrowright'].includes(k)){e.preventDefault();press(k,k)}
  if(space||k==='e'||e.code==='KeyE')dig()
  if(!duo&&k==='f')mark()
 }
@@ -259,6 +260,12 @@ function steer(e){
  if(e.pointerId!==pointer)return
  let box=pad.getBoundingClientRect(),x=e.clientX-box.left-box.width/2,z=e.clientY-box.top-box.height/2
  if(Math.hypot(x,z)<box.width*.15){glide.release('stick');knob.style.transform='';return}
+ if(first){
+  if(locked||paused||closed)return
+  const r=Math.max(box.width*.34,Math.hypot(x,z))
+  glide.stick=[x/r,z/r];knob.style.transform='translate('+x/r*69+'%,'+z/r*69+'%)'
+  return
+ }
  let dx=Math.abs(x)>Math.abs(z)?Math.sign(x):0,dz=dx?0:Math.sign(z)
  knob.style.transform='translate('+dx*69+'%,'+dz*69+'%)'
  press('stick',dx?(dx>0?'d':'a'):(dz>0?'s':'w'))
@@ -285,8 +292,9 @@ renderer.setAnimationLoop(t=>{
  shadow.position.y=-.01
  }else{
  circle.scale.setScalar(1)
- const {x,z,dx,dz}=glide.sample(t)
+ const {x,z,dx,dz}=glide.sample(t,dt)
  syncCell()
+ if(first)syncMotion(t)
  const a=current,p=mage.root.position,rot=mage.root.rotation
  height=T.MathUtils.damp(height,a.down?-.04:.145,12,dt)
  rot.z=T.MathUtils.damp(rot.z,-dx*.115,11,dt)
@@ -298,7 +306,7 @@ renderer.setAnimationLoop(t=>{
  mage.hand.position.y=lift*.47+.018*Math.sin(t*.004);mage.hand.rotation.z=lift*.17
  mage.body.position.y=.014*Math.sin(t*.003)-(u>.44&&u<.72?.1*Math.sin((u-.44)*11):0)
  const ground=!a.down || (glide.trip && !glide.trip.from.down) ? .145 : -.04
- shadow.position.set(x,ground+.012,z);circle.position.set(x,ground+.035,z);circle.rotation.z=t*.00046
+ shadow.position.set(x,ground+.012,z);circle.position.set(first?a.x:x,ground+.035,first?a.z:z);circle.rotation.z=t*.00046
  focus.position.set(x,p.y+.54,z);focus.intensity=1.1+.26*Math.sin(t*.004)+lift*2
  for(let b of cells){
  b.cap.material.emissive.setHex(b===a?0x007399:0)
@@ -312,6 +320,7 @@ renderer.setAnimationLoop(t=>{
 })
 
 
+
 // Multiplayer lobby and authoritative round clock
 import {connect,code} from './link.js'
 import {Duel,startingHP} from './duel.js'
@@ -319,7 +328,23 @@ let hosting=false,link,match,view,side=0,paused=false,closed=false
 let clock=0,nextStart=0,deadline=0,lastTick,remaining=0,nextDig=0,round=0,locked=false
 let rival,other=[],offset,remoteCast=-Infinity,flight=new Map(),pending=false
 const wideCam=new T.OrthographicCamera(-10,10,10,-10,.1,120)
+let variant='classic'
+const icons=['M3 3H21V21H3ZM9 3V21M15 3V21M3 9H21M3 15H21','M2 12Q12 -2 22 12Q12 26 2 12ZM9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12','M20 15A9 9 0 0 1 9 3A9.2 9.2 0 1 0 20 15ZM18 2V8M15 5H21']
+function chooseMode(i){
+ variant=modes[i].id
+ Array.from($('#variantList').children).forEach((b,k)=>b.setAttribute('aria-pressed',k===i))
+ $('#variantNote').textContent=modes[i].help
+ resize()
+}
+modes.forEach((mode,i)=>{
+ const b=document.createElement('button')
+ b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+mode.label
+ b.onclick=()=>{chooseMode(i);sound(510+i*90,.23)}
+ $('#variantList').append(b)
+})
+chooseMode(0)
 function sizes(host){
+ $('#variants').hidden=!host
  hosting=host;$('#modes').hidden=true;$('#sizes').hidden=false
  $('#pickTitle').textContent=host?'雙人模式 · 選擇棋盤':'選擇難度'
  $('#start').lastChild.textContent=host?'開局':'開始冒險';resize()
@@ -370,7 +395,7 @@ function room(host,id){
  link=connect(host,id,{
   wait(key){
    const spec=levels[selected]
-   box('等待好友加入',spec.size+' × '+spec.size+'　·　每人 '+startingHP(spec.mines)+' HP<code id="code"></code>將配對碼傳給好友。<br>雙方連線後倒數 3 秒開局。',[['取消',cancelRoom],['複製配對碼',async e=>{
+   box('等待好友加入',modes.find(v=>v.id===variant).label+'<br>'+spec.size+' × '+spec.size+'　·　每人 '+startingHP(spec.mines)+' HP<code id="code"></code>將配對碼傳給好友。<br>雙方連線後倒數 3 秒開局。',[['取消',cancelRoom],['複製配對碼',async e=>{
     try{await navigator.clipboard.writeText(key);e.target.textContent='已複製'}catch{window.getSelection().selectAllChildren($('#code'));e.target.textContent='請手動複製'}
    }]])
    $('#code').textContent=key
@@ -385,7 +410,7 @@ function room(host,id){
    if(host){
     if(m.round!==round)return
     if(m.t==='vote')vote(1)
-    if(m.t==='act'&&['move','dig'].includes(m.kind))command(1,m.kind,m.i)
+    if(m.t==='act'&&['move','dig'].includes(m.kind))command(1,m.kind,m.i,m.point)
    }else if(m.t==='state'&&validSnapshot(m)){
      renderState(m)
    }
@@ -394,30 +419,31 @@ function room(host,id){
 }
 function validSnapshot(m){
  const spec=levels[m.level]
+ if(!modes.some(v=>v.id===m.mode)||round&&m.mode!==variant)return false
  if(!Number.isInteger(m.level)||!spec||!Number.isSafeInteger(m.round)||m.round<Math.max(1,round)||m.round>round+1)return false
  const idx=i=>Number.isInteger(i)&&i>=0&&i<spec.size**2
  const player=i=>i===0||i===1
  const count=n=>Number.isInteger(n)&&n>=0&&n<=spec.mines
  if(!Array.isArray(m.players)||m.players.length!==2||m.max!==startingHP(spec.mines)||!Array.isArray(m.votes)||m.votes.length!==2)return false
- if(!m.players.every(p=>p&&idx(p.pos)&&count(p.hp)&&count(p.mines)&&Number.isFinite(p.cool)&&Array.isArray(p.cells)&&p.cells.length===spec.size**2&&p.cells.every(x=>Number.isInteger(x)&&x>=-2&&x<=8)))return false
+ if(!m.players.every(p=>p&&idx(p.pos)&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.max(Math.abs(p.x),Math.abs(p.z))<spec.size/2&&count(p.hp)&&count(p.mines)&&Number.isFinite(p.cool)&&Array.isArray(p.cells)&&p.cells.length===spec.size**2&&p.cells.every(x=>Number.isInteger(x)&&x>=-2&&x<=8)))return false
  if(!Array.isArray(m.shots)||m.shots.length>2||!m.shots.every(s=>s&&player(s.side)&&idx(s.from)&&idx(s.to)&&Number.isFinite(s.left)&&Number.isInteger(s.id)))return false
  if(m.hits&&(!Array.isArray(m.hits)||m.hits.length>2||!m.hits.every(h=>h&&player(h.side)&&idx(h.i)&&[1,2].includes(h.damage))))return false
  return (!m.action||player(m.action.who)&&idx(m.action.i))&&[null,0,1,2].includes(m.result)&&Number.isFinite(m.wait)&&Number.isFinite(m.limit)
 }
 function newRound(){
  clock=0;lastTick=performance.now();deadline=0;nextStart=3000
- match=new Duel(selected,round+1)
+ match=new Duel(selected,round+1,variant)
  broadcast()
 }
 function broadcast(extra={}){
  const m={t:'state',...match.state(clock),wait:Math.max(0,nextStart-clock),limit:Math.max(0,deadline-clock),...extra}
  link.send(m);renderState(m)
 }
-function command(who,kind,i){
+function command(who,kind,i,point){
  if(!match||paused||closed||clock<nextStart||match.settling)return
  advanceClock()
  if(match.settling)return
- const ok=match.act(who,kind,i,clock)
+ const ok=match.act(who,kind,i,clock,point)
  if(ok||kind==='dig')broadcast({action:ok?{who,kind,i}:null,ack:kind==='dig'?who:null})
 }
 function request(kind){
@@ -425,10 +451,11 @@ function request(kind){
  const i=current.i
  if(kind==='dig'){
   if(pending||performance.now()<nextDig||current.open)return
-  pending=true;stopInput()
+  pending=true;if(!first)stopInput()
  }
- if(hosting)command(0,kind,i)
- else link.send({t:'act',round,kind,i})
+ const point=first?{x:glide.x,z:glide.z}:undefined
+ if(hosting)command(0,kind,i,point)
+ else link.send({t:'act',round,kind,i,point})
 }
 function vote(who){
  if(match?.result==null)return
@@ -457,18 +484,21 @@ function advanceClock(){
 setInterval(advanceClock,25)
 window.addEventListener('pagehide',()=>link?.close())
 function arena(){
+ first=variant==='first';night=variant==='night'
+ document.body.classList.toggle('night',night);document.body.classList.toggle('first',first)
  duo=true;document.body.classList.add('duo');$('#versus').hidden=false
  if(!rival){rival=wizard();scene.add(rival.root)}
  for(const c of other){if(c.ball)disposeModel(c.ball);c.cap.material.dispose()}
  for(const o of flight.values())disposeModel(o)
  flight.clear()
  begin()
+ configureArena()
  offset=game.size+1
  other=new Board(levels[selected]).cells
  for(const c of other){
   c.x+=offset
-  const floor=mesh(base,ice,board);floor.position.set(c.x,0,c.z)
-  c.cap=mesh(caps[c.i%6],mat.clone(),board);c.cap.position.copy(floor.position)
+  const floor=mesh(base,ice,board);floor.position.set(c.x,0,c.z);floor.layers.set(1)
+  c.cap=mesh(caps[c.i%6],mat.clone(),board);c.cap.position.copy(floor.position);c.cap.layers.set(1)
  }
  rival.root.position.set(offset,.3,0);remoteCast=-Infinity
  $('#home').onclick=()=>box('離開對戰？','離開後雙方都會退出房間。',[['繼續',()=>modal.close()],['退出房間',leave]])
@@ -476,6 +506,7 @@ function arena(){
  resize()
 }
 function layoutDuel(w,h){
+ if(first){layoutFirst(w,h);$('#mine').style.left='25%';$('#theirs').style.left='75%';return}
  const land=h<=560,top=land?60:w<=780?140:110,bottom=land?104:touch.matches?205:130
  const scale=Math.min(w/(2*offset),Math.max(95,h-top-bottom)/(.82*game.size+.8))
  const hw=w/scale/2,hh=h/scale/2,center=(top-bottom)/2/scale
@@ -492,17 +523,17 @@ function updateTile(c,value){
  c.value=value;c.open=c.down=value>=0;c.cap.visible=!c.open
  if(c.num){board.remove(c.num);c.num=null}
  c.n=Math.max(0,value)
- if(c.n){number(c);c.num.quaternion.copy(wideCam.quaternion);c.num.position.set(c.x,.2,c.z)}
+ if(c.n){number(c);if(c.x>game.size/2)c.num.layers.set(1);c.num.quaternion.copy(wideCam.quaternion);c.num.position.set(c.x,.2,c.z)}
 }
 function renderState(m){
  const now=performance.now(),fresh=round!==m.round,prev=view
  view=m
  if(fresh){
-  selected=m.level;round=m.round;pending=false;nextDig=0;offset=levels[selected].size+1
+  selected=m.level;variant=m.mode;round=m.round;pending=false;nextDig=0;offset=levels[selected].size+1
   arena()
  }
  if(m.ack===side||m.resume)pending=false
- if(m.resume){current=cells[m.players[side].pos];glide=new Glide(game,current)}
+ if(m.resume){const own=m.players[side];current=cells[own.pos];glide=first?new FreeFlight(game,own.x,own.z):new Glide(game,current)}
  locked=!!m.wait||m.players.some(p=>p.hp===0)
  if(locked){stopInput();glide.trip=null}
  remaining=now+m.wait
@@ -546,7 +577,7 @@ function renderState(m){
 }
 function battleFrame(t,dt){
  const p=view.players[1-side],target=other[p.pos],r=rival.root
- const dx=target.x-r.position.x,dz=target.z-r.position.z
+ const dx=offset+p.x-r.position.x,dz=p.z-r.position.z
  const k=Math.min(1,dt*5.2/(Math.hypot(dx,dz)||1))
  r.position.x+=dx*k;r.position.z+=dz*k;r.position.y=.32+.04*Math.sin(t*.003)
  rival.hand.position.y=Math.max(0,1-Math.abs(t-remoteCast-260)/190)*.44
@@ -573,5 +604,100 @@ function battleFrame(t,dt){
  $('#dig').disabled=locked||paused||pending||wait>0
  $('#hint').textContent=closed?'房間已關閉':paused?'等待重連':wait?'探索冷卻 '+(wait/1000).toFixed(1)+' 秒':current.open?'此格已開啟':'挖出地雷攻擊對手　·　每 3 秒探索一次'
  wideCam.position.x=offset/2+shake*(rand()-.5)*.25
- renderer.render(scene,wideCam)
+ if(night)lightNight(r)
+ if(first)renderFirst(t);else renderer.render(scene,wideCam)
+}
+
+
+
+const eyes=new T.PerspectiveCamera(84,1,.035,55)
+const spectator=new T.OrthographicCamera(-1,1,1,-1,.1,100)
+const lamp=new T.PointLight(0xffc17c,0,3.55,1.45)
+const split={};let drag=null,staff,lastMove=0,lastX=0,lastZ=0
+scene.add(lamp,eyes)
+wideCam.layers.enable(1);spectator.layers.enable(1)
+function configureArena(){
+ rival.root.traverse(o=>o.layers.set(1))
+ if(night){
+  skyLight.intensity=.075;sun.intensity=.075
+  focus.color.setHex(0x7ce6ff);focus.distance=3.55;focus.decay=1.45
+  lamp.intensity=7
+ }
+ if(!first)return
+ glide=new FreeFlight(game);lastX=lastZ=lastMove=0
+ mage.root.visible=false;shadow.visible=false
+ if(!staff){
+  staff=mage.hand.clone()
+  eyes.add(staff)
+ }
+ $('#footing').hidden=false
+}
+function lightNight(enemy){
+ const p=mage.root.position
+ focus.position.set(p.x,1.22,p.z);focus.intensity=7+.23*Math.sin(last*.004)
+ lamp.position.set(enemy.position.x,1.22,enemy.position.z)
+ for(const c of cells)if(c.num)c.num.visible=inLight(c,p)
+ for(const c of other)if(c.num)c.num.visible=inLight(c,enemy.position)
+}
+function syncMotion(t){
+ if(locked||paused||closed||modal.open||t-lastMove<65)return
+ if(glide.x===lastX&&glide.z===lastZ)return
+ lastMove=t;lastX=glide.x;lastZ=glide.z;request('move')
+}
+canvas.addEventListener('pointerdown',e=>{
+ if(!first||modal.open||e.clientX>split.w||drag||paused)return
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY}
+ canvas.setPointerCapture(e.pointerId)
+})
+canvas.addEventListener('pointermove',e=>{
+ if(!drag||drag.id!==e.pointerId||paused||modal.open)return
+ glide.look(e.clientX-drag.x,e.clientY-drag.y)
+ drag.x=e.clientX;drag.y=e.clientY
+})
+canvas.addEventListener('lostpointercapture',()=>drag=null)
+function layoutFirst(w,h){
+ const land=h<=560,top=land?59:w<=780?123:100
+ const bottom=land?78:touch.matches?207:135
+ const sw=Math.floor(w/2),room=Math.max(100,h-top-bottom)
+ const sh=Math.min(room,Math.floor(sw*1.42)),y=bottom+Math.floor((room-sh)/2)
+ Object.assign(split,{w:sw,h:sh,y})
+ eyes.aspect=sw/sh
+ eyes.fov=eyes.aspect>1.8?74:86
+ eyes.updateProjectionMatrix()
+ const scale=Math.min((w-sw)/(game.size+.7),sh/(game.size*.82+.8))
+ spectator.left=-(w-sw)/scale/2;spectator.right=-spectator.left
+ spectator.top=sh/scale/2;spectator.bottom=-spectator.top
+ spectator.position.set(offset,32,23);spectator.lookAt(offset,0,0);spectator.updateProjectionMatrix()
+ $('#footing').style.bottom=(y+5)+'px'
+}
+function renderFirst(t){
+ const {w,h,y}=split
+ eyes.position.set(glide.x,1.42+.018*Math.sin(t*.003)+shake*.045,glide.z)
+ eyes.rotation.set(-glide.pitch,-glide.yaw,0,'YXZ')
+ for(const c of cells)if(c.num){
+  c.num.position.set(c.x,.13,c.z);c.num.quaternion.copy(eyes.quaternion)
+  c.num.scale.setScalar(c===current?.57:.78)
+ }
+ const u=(t-casting)/1000
+ const swing=u>0&&u<.55?Math.sin(u/.55*Math.PI):0
+ const aspect=eyes.aspect,half=Math.tan(eyes.fov*Math.PI/360)*.48
+ const size=Math.min(1,aspect)*half*1.07
+ staff.scale.setScalar(size)
+ staff.rotation.set(0,0,-.15+.44*swing)
+ staff.position.set(half*aspect*.73-size*.58,half*(-1.14+.025*Math.sin(t*.004)-.19*swing),-.48-size*.24)
+ const coord=String.fromCharCode(65+current.i%game.size)+(1+Math.floor(current.i/game.size))
+ const tileInfo=current.open?(current.n?'周圍有 '+current.n+' 顆雷':'空地'):'未探索'
+ const text='腳下 '+coord+' · '+tileInfo+'　｜　拖曳轉頭'
+ if($('#footing').textContent!==text)$('#footing').textContent=text
+ renderer.autoClear=false
+ renderer.setScissorTest(false);renderer.clear()
+ renderer.setScissorTest(true)
+ renderer.setViewport(0,y,w,h);renderer.setScissor(0,y,w,h)
+ staff.visible=true
+ renderer.render(scene,eyes)
+ staff.visible=false
+ renderer.setViewport(w,y,innerWidth-w,h);renderer.setScissor(w,y,innerWidth-w,h)
+ renderer.render(scene,spectator)
+ renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight)
+ renderer.autoClear=true
 }

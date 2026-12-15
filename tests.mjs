@@ -107,3 +107,39 @@ for(const [level,spec] of levels.entries()){
  assert.ok(new Duel(level,2).players.every(p=>p.hp===tie.max))
 }
 console.log('Duel: hidden mines, targeting, cooldown, damage, dynamic clues, tie and rematch passed')
+
+import {FreeFlight,underfoot,inLight,modes} from './src/modes.js'
+assert.deepEqual(modes.map(m=>m.id),['classic','first','night'])
+assert.ok(inLight({x:1.5,z:2},{x:0,z:0}))
+assert.ok(!inLight({x:1.51,z:2},{x:0,z:0}))
+for(const level of levels.keys()){
+ const d=new Duel(level,2,'first'),b=d.players[1].b,g=new FreeFlight(b)
+ assert.equal(d.state(0).mode,'first')
+ const start=g.cell
+ g.press('d','d')
+ g.sample(100,.1)
+ assert.ok(g.x>0&&g.x<.5&&g.cell===start)
+ g.sample(200,.1)
+ assert.equal(g.cell.i,start.i+1)
+ assert.equal(d.act(1,'dig',start.i,200,g),false)
+ assert.ok(d.act(1,'dig',g.cell.i,200,g))
+ assert.ok(g.cell.open)
+ g.stop();g.look(Math.PI*100,0);g.press('w','w')
+ g.sample(300,.1)
+ assert.ok(g.x>.99&&Math.abs(g.z)<1e-8)
+ g.sample(10000,10)
+ assert.equal(g.cell.x,(b.size-1)/2)
+ assert.equal(underfoot(b,b.size/2,0),null)
+ const night=new Duel(level,1,'night')
+ for(const [side,p] of night.players.entries()){
+  const a=p.b.cells[p.pos+2+p.b.size],f=p.b.cells[p.pos+2+2*p.b.size]
+  a.open=f.open=true;a.n=3;f.n=4
+  const clues=()=>night.state(0).players[side].cells
+  assert.equal(clues()[a.i],3);assert.equal(clues()[f.i],0)
+  assert.ok(night.act(side,'move',p.pos+1,0))
+  assert.equal(clues()[f.i],4)
+  assert.ok(night.act(side,'move',p.pos-1,250))
+  assert.equal(clues()[f.i],0)
+ }
+}
+console.log('Free movement, underfoot digging and night visibility passed')
