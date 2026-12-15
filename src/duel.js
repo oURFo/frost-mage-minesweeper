@@ -36,7 +36,7 @@ export class Duel {
   }
   if(i!==p.pos||c.open||c.reserved)return false
   if(type!=='dig'||p.ready>now)return false
-  p.ready=now+3000
+  p.ready=now+2500
   if(c.mine){
    this.consume(b,c);c.open=true
    const choices=this.players[1-side].b.cells.filter(n=>!n.open&&!n.reserved)

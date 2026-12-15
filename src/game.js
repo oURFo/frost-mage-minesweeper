@@ -602,7 +602,7 @@ function battleFrame(t,dt){
  }
  const wait=Math.max(0,nextDig-t)
  $('#dig').disabled=locked||paused||pending||wait>0
- $('#hint').textContent=closed?'房間已關閉':paused?'等待重連':wait?'探索冷卻 '+(wait/1000).toFixed(1)+' 秒':current.open?'此格已開啟':'挖出地雷攻擊對手　·　每 3 秒探索一次'
+ $('#hint').textContent=closed?'房間已關閉':paused?'等待重連':wait?'探索冷卻 '+(wait/1000).toFixed(1)+' 秒':current.open?'此格已開啟':'挖出地雷攻擊對手　·　每 2.5 秒探索一次'
  wideCam.position.x=offset/2+shake*(rand()-.5)*.25
  if(night)lightNight(r)
  if(first)renderFirst(t);else renderer.render(scene,wideCam)
