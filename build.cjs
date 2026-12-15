@@ -13,3 +13,4 @@ new Function(js)
 fs.writeFileSync('魔法踩地雷.html',html)
 console.log(path.resolve('魔法踩地雷.html'),html.length)
 
+fs.mkdirSync('docs',{recursive:true});fs.writeFileSync('docs/index.html',html)

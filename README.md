@@ -4,6 +4,8 @@
 
 ## 開始遊戲
 
+[直接在線上遊玩](https://ourfo.github.io/frost-mage-minesweeper/)
+
 下載 [魔法踩地雷.html](./魔法踩地雷.html)（在 GitHub 檔案頁選擇 Download raw file），再用支援 WebGL 2 的瀏覽器開啟。所有貼圖和程式都已嵌入檔案，遊玩時無須登入、安裝或連網。
 
 | 難度 | 棋盤 | 地雷 |
@@ -34,3 +36,4 @@ npm run build
 編輯 src 目錄中的原始碼，再重新建置即可更新根目錄的單檔遊戲。
 
 渲染使用 [Three.js](./src/three-license.txt)，數字使用 [Helvetiker 字型](./src/font-license.txt)。
+
