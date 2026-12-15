@@ -1,11 +1,13 @@
 import {Board,levels} from './rules.js'
 
+export const startingHP = mines => Math.ceil(mines * 2 / 3)
+
 // Only the host has both mine layouts. Wire snapshots contain visible cells only.
 export class Duel {
  constructor(level,round=1){
   this.level=level;this.round=round
   const spec=levels[level]
-  this.max=Math.ceil(spec.mines/2)
+  this.max=startingHP(spec.mines)
   this.players=[0,1].map(()=>{
    const b=new Board(spec),pos=(b.cells.length-1)/2
    b.seed(b.cells[pos])

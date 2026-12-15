@@ -75,6 +75,15 @@ dialog:has(.guide) p{margin:12px 0 8px}
 .guide .damage strong{display:block;font-size:21px;color:#ffb89d}
 @media(max-height:560px){#modes #duelGuide{height:32px;font-size:14px}#modes{gap:10px}}
 @media(max-width:480px){dialog:has(.guide){padding:17px 12px 10px}.guide{font-size:15px}}
+#moveKeys{position:absolute;left:3vw;bottom:28px;display:flex;align-items:center;gap:12px;color:#eefaff;text-shadow:0 2px 5px #001439;font-weight:600;letter-spacing:.12em}
+#moveKeys span{display:grid;grid-template-columns:repeat(3,29px);gap:4px}
+#moveKeys kbd{display:grid;place-items:center;height:27px;padding:0;color:#fff4d2;background:linear-gradient(#264c78,#091d40);border-color:#dec89d;box-shadow:0 2px 0 #020e29;font:bold 16px monospace}
+#moveKeys kbd:first-child{grid-column:2}
+#moveKeys kbd:nth-child(2){grid-column:1}
+@media(min-width:781px) and (pointer:fine){#dig{width:235px;gap:11px}#dig kbd{font:600 14px system-ui;white-space:nowrap}}
+@media(max-width:780px),(pointer:coarse){#moveKeys{display:none}}
+@media(max-width:780px) and (pointer:fine) and (min-height:561px){#moveKeys{display:block;left:6vw;bottom:140px;width:138px;font-size:13px;text-align:center}#moveKeys span{display:inline;margin-right:7px}#moveKeys kbd{display:inline;background:none;border:none;box-shadow:none;font:600 14px monospace}}
+@media(max-height:560px) and (min-width:781px) and (pointer:fine){#moveKeys{bottom:0}#moveKeys span{grid-template-columns:repeat(3,22px);gap:2px}#moveKeys kbd{height:21px;font-size:13px}#dig{width:185px}}
 </style><body class="menu"><main id="menu">
 <div id="title"><div class="trim">❄　霜雪之境　❄</div><strong>魔法踩地雷</strong></div>
 <div id="choices"><div id="modes">
@@ -90,7 +99,7 @@ dialog:has(.guide) p{margin:12px 0 8px}
 <header><h1><svg viewBox="-24 -24 48 48"><g id="arm"><path d="M0 0V-22M-5-16L0-11 5-16M-6-4L0-10 6-4"/></g><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/></svg>魔法踩地雷</h1>
 <div class="stats"><span title="剩餘地雷"><svg viewBox="0 0 24 24"><circle cx="10" cy="14" r="8"/><path d="M6 13Q6 10 9 10M13 6L15 3 19 6 17 9M17 4Q17 1 20 2M22 4L23 3"/></svg><b id="count">010</b></span><i></i><span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="9"/><path d="M10 1H14M12 1V4M12 8V13L16 15"/></svg><b id="time">00:00</b></span></div>
 <nav><button id="home" title="回到首頁" aria-label="回到首頁"><svg viewBox="0 0 24 24"><path d="M2 11L12 2L22 11M5 9V21H10V14H14V21H19V9"/></svg></button><button id="audio" aria-label="音效" title="音效"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 4V20L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19"/><path id="mute" visibility="hidden" d="M2 2L22 22" stroke="#ff977f" stroke-width="3"/></svg></button><button id="restart" title="重新開始" aria-label="重新開始"><svg viewBox="0 0 24 24"><path d="M4 10A8.5 8.5 0 1 1 5 17M4 4V10H10"/></svg></button><button id="help" title="玩法說明" aria-label="玩法說明">?</button></nav></header>
-<footer><div class="actions"><button class="action" id="dig"><svg viewBox="0 0 36 36"><path d="M4 32L20 13 23 16 4 32M17 13L16 5 23 9 31 4 27 13 31 20 23 18Z" fill="#92faff"/><path d="M7 4V12M3 8H11M28 24V32M24 28H32"/></svg>探索<kbd>E</kbd></button><button class="action" id="mark"><svg viewBox="0 0 36 36"><defs><radialGradient id="ruby" cx=".33" cy=".27" r=".7"><stop stop-color="white"/><stop offset=".34" stop-color="#ff6962"/><stop offset="1" stop-color="#bc002c"/></radialGradient></defs><circle cx="18" cy="15" r="11" fill="url(#ruby)"/><path d="M4 19Q5 27 18 30Q31 27 32 19M18 29V34"/></svg><span id="label">標記</span><kbd>F</kbd></button></div><small id="hint">WASD 輕按一格，長按連續漂浮</small></footer><div id="flash"></div><dialog><h2></h2><p></p><section></section></dialog><template id="duelRules">
+<footer><div id="moveKeys" aria-label="WASD 移動"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>移動</div><div class="actions"><button class="action" id="dig"><svg viewBox="0 0 36 36"><path d="M4 32L20 13 23 16 4 32M17 13L16 5 23 9 31 4 27 13 31 20 23 18Z" fill="#92faff"/><path d="M7 4V12M3 8H11M28 24V32M24 28H32"/></svg>探索<kbd>E / 空白鍵</kbd></button><button class="action" id="mark"><svg viewBox="0 0 36 36"><defs><radialGradient id="ruby" cx=".33" cy=".27" r=".7"><stop stop-color="white"/><stop offset=".34" stop-color="#ff6962"/><stop offset="1" stop-color="#bc002c"/></radialGradient></defs><circle cx="18" cy="15" r="11" fill="url(#ruby)"/><path d="M4 19Q5 27 18 30Q31 27 32 19M18 29V34"/></svg><span id="label">標記</span><kbd>F</kbd></button></div><small id="hint">輕按一格，長按連續漂浮</small></footer><div id="flash"></div><dialog><h2></h2><p></p><section></section></dialog><template id="duelRules">
 <span class="guide" tabindex="0" role="region" aria-label="雙人對戰規則">
 <span class="live">查看說明時，對戰仍會繼續。</span>
 <span class="lead">挖出地雷，讓法師把它丟向對手！先讓對手的 HP 歸零就能獲勝。左邊是你，右邊是對手。</span>
@@ -98,14 +107,14 @@ dialog:has(.guide) p{margin:12px 0 8px}
 <span><strong>房主</strong>　選「雙人模式」，挑好棋盤大小後按「開局」，把六位配對碼傳給好友。</span>
 <span><strong>好友</strong>　選「加入房間」，輸入配對碼後按「加入」。兩人連線成功後倒數 3 秒開戰。</span></span>
 <b>找地雷</b>
-用 WASD 或四向搖桿移動，經過地雷不會受傷。按「探索」或 E 打開腳下的格子，<strong>每 3 秒可探索一次</strong>。挖到空白格會連鎖打開安全區。
+用 WASD 或四向搖桿移動，經過地雷不會受傷。按「探索」、空白鍵或 E 打開腳下的格子，<strong>每 3 秒可探索一次</strong>。挖到空白格會連鎖打開安全區。
 <span>數字表示周圍八格還有多少顆地雷，地雷消失後數字會更新。</span>
 <b>投雷與傷害</b>
 挖到地雷會自動投向對手隨機一個未開格。
 <span class="damage"><span>命中安全格<strong>−1 HP</strong></span><span>命中地雷<strong>−2 HP</strong></span></span>
 攻擊只開一格。被炸到的地雷會消失，不會反擊。
 <b>勝負與再戰</b>
-每人起始 HP 是地雷數的一半，無條件進位。有人 HP 歸零時，先等空中的地雷全部落地。雙方都歸零就算平手。
+每人起始 HP 是地雷數的 2/3，無條件進位。有人 HP 歸零時，先等空中的地雷全部落地。雙方都歸零就算平手。
 <span>雙方在 30 秒內都按「再來一局」，就用相同尺寸重新佈雷並補滿 HP。任一方退出或逾時，房間就會關閉。</span>
 <b>連線中斷時</b>
 雙人模式需要網路。請保留原分頁，遊戲會嘗試重連 15 秒。重新整理或關閉分頁無法續局。

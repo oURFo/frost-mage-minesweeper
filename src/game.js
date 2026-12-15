@@ -183,14 +183,14 @@ function popup(title,body,again=false,over=false){
  let b=document.createElement('button');b.textContent=text;b.onclick=()=>text==='重新開始'?begin():text==='回到首頁'?location.reload():modal.close();$('section').append(b)}
  modal.oncancel=e=>{if(over)e.preventDefault()};if(!modal.open)modal.showModal()
 }
-$('#help').onclick=()=>!busy&&popup('雪地探索','使用 WASD 或四向搖桿，輕按一格，按住連續漂浮。移動不會觸雷。<br><br>按 E 探索，數字代表周圍八格的地雷數。按 F 放置或收回紅色光球。標記數相符時，再探索數字格可開啟其餘鄰格，標錯仍會引爆。<br><br>'+levels[selected].name+'難度，共 '+game.mines+' 顆地雷。打開全部 '+game.safe+' 格安全地塊即可獲勝。')
+$('#help').onclick=()=>!busy&&popup('雪地探索','使用 WASD 或四向搖桿，輕按一格，按住連續漂浮。移動不會觸雷。<br><br>按空白鍵或 E 探索，數字代表周圍八格的地雷數。按 F 放置或收回紅色光球。標記數相符時，再探索數字格可開啟其餘鄰格，標錯仍會引爆。<br><br>'+levels[selected].name+'難度，共 '+game.mines+' 顆地雷。打開全部 '+game.safe+' 格安全地塊即可獲勝。')
 $('#home').onclick=()=>!busy&&popup('回到首頁？','目前的探索進度將會清除。',true)
 $('#restart').onclick=()=>!busy&&popup('重新開始？','目前的探索進度將會清除。',true,!!game.end)
 $('#audio').onclick=()=>{muted=!muted;$('#mute').setAttribute('visibility',muted?'visible':'hidden');sound(740)}
 function hud(){
  if(duo)return
  $('#count').textContent=String(game.mines-game.flags).padStart(3,'0').replace('0-','-0');$('#label').textContent=current.flag?'取消':'標記'
- $('#hint').textContent=current.flag?'先取消標記才能探索':current.open?(current.n?'周圍有 '+current.n+' 顆地雷　·　標記數相符可再次探索':'這片雪地是安全的'):levels[selected].name+'　·　'+(touch.matches?'輕推一格，按住連續漂浮':'WASD 輕按一格，長按連續漂浮')
+ $('#hint').textContent=current.flag?'先取消標記才能探索':current.open?(current.n?'周圍有 '+current.n+' 顆地雷　·　標記數相符可再次探索':'這片雪地是安全的'):levels[selected].name+'　·　'+(touch.matches?'輕推一格，按住連續漂浮':'輕按一格，長按連續漂浮')
 }
 function mark(){
  if(duo)return
@@ -236,10 +236,13 @@ function press(source,key){
  syncCell()
 }
 window.onkeydown=e=>{
- if(!game||modal.open||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
+ if(!game||modal.open||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return
  const k=e.key.toLowerCase()
+ const space=e.code==='Space'||k===' '
+ if(space)e.preventDefault()
+ if(e.repeat)return
  if(['w','a','s','d'].includes(k))press(k,k)
- if(k==='e')dig()
+ if(space||k==='e'||e.code==='KeyE')dig()
  if(!duo&&k==='f')mark()
 }
 window.onkeyup=e=>glide?.release(e.key.toLowerCase())
@@ -311,7 +314,7 @@ renderer.setAnimationLoop(t=>{
 
 // Multiplayer lobby and authoritative round clock
 import {connect,code} from './link.js'
-import {Duel} from './duel.js'
+import {Duel,startingHP} from './duel.js'
 let hosting=false,link,match,view,side=0,paused=false,closed=false
 let clock=0,nextStart=0,deadline=0,lastTick,remaining=0,nextDig=0,round=0,locked=false
 let rival,other=[],offset,remoteCast=-Infinity,flight=new Map(),pending=false
@@ -367,7 +370,7 @@ function room(host,id){
  link=connect(host,id,{
   wait(key){
    const spec=levels[selected]
-   box('等待好友加入',spec.size+' × '+spec.size+'　·　每人 '+Math.ceil(spec.mines/2)+' HP<code id="code"></code>將配對碼傳給好友。<br>雙方連線後倒數 3 秒開局。',[['取消',cancelRoom],['複製配對碼',async e=>{
+   box('等待好友加入',spec.size+' × '+spec.size+'　·　每人 '+startingHP(spec.mines)+' HP<code id="code"></code>將配對碼傳給好友。<br>雙方連線後倒數 3 秒開局。',[['取消',cancelRoom],['複製配對碼',async e=>{
     try{await navigator.clipboard.writeText(key);e.target.textContent='已複製'}catch{window.getSelection().selectAllChildren($('#code'));e.target.textContent='請手動複製'}
    }]])
    $('#code').textContent=key
@@ -395,7 +398,7 @@ function validSnapshot(m){
  const idx=i=>Number.isInteger(i)&&i>=0&&i<spec.size**2
  const player=i=>i===0||i===1
  const count=n=>Number.isInteger(n)&&n>=0&&n<=spec.mines
- if(!Array.isArray(m.players)||m.players.length!==2||m.max!==Math.ceil(spec.mines/2)||!Array.isArray(m.votes)||m.votes.length!==2)return false
+ if(!Array.isArray(m.players)||m.players.length!==2||m.max!==startingHP(spec.mines)||!Array.isArray(m.votes)||m.votes.length!==2)return false
  if(!m.players.every(p=>p&&idx(p.pos)&&count(p.hp)&&count(p.mines)&&Number.isFinite(p.cool)&&Array.isArray(p.cells)&&p.cells.length===spec.size**2&&p.cells.every(x=>Number.isInteger(x)&&x>=-2&&x<=8)))return false
  if(!Array.isArray(m.shots)||m.shots.length>2||!m.shots.every(s=>s&&player(s.side)&&idx(s.from)&&idx(s.to)&&Number.isFinite(s.left)&&Number.isInteger(s.id)))return false
  if(m.hits&&(!Array.isArray(m.hits)||m.hits.length>2||!m.hits.every(h=>h&&player(h.side)&&idx(h.i)&&[1,2].includes(h.damage))))return false

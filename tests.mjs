@@ -54,7 +54,11 @@ import {Duel} from './src/duel.js'
 for(const [level,spec] of levels.entries()){
  for(const hitMine of [false,true]){
   const d=new Duel(level),[a,b]=d.players
-  assert.equal(a.hp,Math.ceil(spec.mines/2))
+  const expectedHP=[4,7,12,20,30][level]
+  assert.equal(d.max,expectedHP)
+  assert.equal(a.hp,expectedHP)
+  assert.equal(b.hp,expectedHP)
+  assert.equal(d.state(0).max,expectedHP)
   assert.ok(d.state(0).players.every(p=>p.cells.every(c=>c===-1)))
   const source=a.b.cells.find(c=>c.mine)
   const neighbor=a.b.near(source)[0],old=neighbor.n
