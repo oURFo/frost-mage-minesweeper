@@ -7,7 +7,7 @@ const $=s=>document.querySelector(s), scene=new T.Scene(),cam=new T.PerspectiveC
 document.body.append(canvas)
 const skyLight=new T.HemisphereLight(0xfffaff,0x95baff,1.78);scene.add(skyLight)
 let sun=new T.DirectionalLight(0xfff6e5,1.86);sun.position.set(-5,9,4);scene.add(sun)
-import {Partners,validPartners,aim,axes,power,supply} from './partners.js'
+import {Partners,validPartners,blastCells,aim,axes,power,supply} from './partners.js'
 let coop=false,charging=null,facing='w',impactAt=-Infinity,impactCell,shotEnd,teamArt
 let first=false,night=false,duo=false,game,cells=[],selected=1
 const mage=wizard(),fx=[],rand=Math.random,board=new T.Group()
@@ -781,9 +781,9 @@ function teamGuide(){
  box('排雷搭檔',`<span class="guide" tabindex="0">
  <span class="lead">共用一張棋盤，中央安全區自動打開。走過地雷不會引爆，沒有 HP。</span>
  <b>藍袍・偵查</b>只有你能看見數字。站到目標上按標記或 F，放置紅色十字準心。新標記取代舊的，原地再按可取消。偵查不能開格。
- <b>紅袍・排雷</b>移動決定面向，金色箭頭指向前方。按擲出、E 或空白鍵開始蓄力，再按一次向前投出 1～3 格。蓄力時用方向搖桿或 WASD 原地轉向，金色光圈顯示落點。落點越界時不消耗手雷。
- <b>共同目標</b>清除全部地雷就獲勝。空白格會連鎖展開，拆雷後數字會更新。投到已開格仍會消耗手雷。爆炸只會把附近法師彈起。手雷用完仍有地雷就失敗。
- <span>入門至極限分別有 10、20、32、45、68 顆手雷。再戰會交換角色。</span></span>`,[[coop?'繼續合作':'返回',()=>modal.close()]])
+ <b>紅袍・排雷</b>移動決定面向，金色箭頭指向前方。按擲出、E 或空白鍵開始蓄力，再按一次向前投出 1～3 格。蓄力時用方向搖桿或 WASD 原地轉向，大金圈顯示落點，小金圈顯示十字範圍。落點越界時不消耗手雷。
+ <b>共同目標</b>清除全部地雷就獲勝。空白格會連鎖展開，拆雷後數字會更新。每次炸開中心和上下左右各一格，可一次拆除多顆地雷。即使中心已開，也能炸開鄰格。爆炸只會把附近法師彈起。手雷用完仍有地雷就失敗。
+ <span>入門至極限分別有 ${levels.map((_,i)=>supply(i)).join('、')} 顆手雷。再戰會交換角色。</span></span>`,[[coop?'繼續合作':'返回',()=>modal.close()]])
  modal.oncancel=null
  $('.guide').focus({preventScroll:true})
 }
@@ -822,7 +822,7 @@ function teamProps(){
   return obj
  }
  const orb=bomb();scene.add(orb)
- return {orb,mark:symbol('mark',1.12),arrow:symbol('arrow',.64),spot:symbol('spot',1.26)}
+ return {orb,mark:symbol('mark',1.12),arrow:symbol('arrow',.64),spots:Array.from({length:5},(_,i)=>symbol('spot',i?.79:1.26))}
 }
 function teamState(m){
  const now=performance.now(),fresh=m.round!==round,prev=view
@@ -869,9 +869,17 @@ function teamState(m){
  if(m.action?.kind==='mark')sound(720,.25,.055,1140)
  if(m.hits?.length){
   const hit=m.hits[0]
-  lastHitMine=hit.mine;impactAt=now;impactCell=cells[hit.i]
+  lastCleared=hit.cleared;impactAt=now;impactCell=cells[hit.i]
   burst(impactCell,true)
-  if(hit.mine)sound(780,.8,.09,1460)
+  for(const c of blastCells(game,impactCell)){
+   const pulse=decal(rune,1.05,0xffaa39)
+   pulse.position.set(c.x,.24,c.z)
+   pulse.material.depthTest=false;pulse.renderOrder=10
+   effect(pulse,.85,q=>{pulse.material.opacity=1-q*q;pulse.rotation.z=q*2})
+   const flame=halo(scene,0xff6b19,1,c.x,.42,c.z)
+   effect(flame,.55,q=>{flame.scale.set(.92,1+q*2,1);flame.position.y=.42+q*.65;flame.material.opacity=1-q})
+  }
+  if(hit.cleared)sound(780,.8,.09,1460)
  }
  if(m.result!==null){
   if(prev?.result==null){
@@ -882,7 +890,7 @@ function teamState(m){
 }
 function teamFrame(t,dt){
  const scout=view.scout===side,friend=cells[view.players[1-side].pos],r=rival.root
- const {orb,mark,arrow,spot}=teamArt
+ const {orb,mark,arrow,spots}=teamArt
  const same=friend===current
  const step=Math.min(1,dt*5.3/(Math.hypot(friend.x-r.position.x,friend.z-r.position.z)||1))
  r.position.x+=(friend.x-r.position.x)*step;r.position.z+=(friend.z-r.position.z)*step
@@ -913,8 +921,12 @@ function teamFrame(t,dt){
  arrow.visible=!scout&&!view.shot
  arrow.position.set(current.x+dx*.55,.3,current.z+dz*.55)
  arrow.rotation.z=Math.atan2(-dx,-dz)
- spot.visible=active&&!!target
- if(spot.visible)spot.position.set(target.x,.21,target.z)
+ const preview=active&&target?blastCells(game,target):[]
+ spots.forEach((spot,i)=>{
+  const c=preview[i]
+  spot.visible=!!c
+  if(c)spot.position.set(c.x,.21,c.z)
+ })
  $('#power').hidden=!active
  if(active)$('#power i').style.left=fraction*100+'%'
  $('#dig').disabled=locked||paused||pending||(!scout&&!!view.shot)
@@ -922,8 +934,8 @@ function teamFrame(t,dt){
  if($('#dig span').textContent!==label)$('#dig span').textContent=label
  let hint=scout?'在腳下放置十字準心，指引搭檔':'沿金色箭頭擲出　·　按兩次投擲'
  if(!scout&&view.shot)hint='手雷飛行中…'
- else if(active)hint=target?(target.open?'落點已開啟，仍會消耗手雷':'再按一次投出　·　移動鍵可轉向'):'落點越界，請轉向或降低力道'
- else if(t-impactAt<1650)hint=lastHitMine?'成功拆除地雷！':'未命中地雷'
+ else if(active)hint=target?(preview.every(c=>c.open)?'範圍內都已開啟，仍會消耗手雷':'十字範圍　·　再按一次投出'):'落點越界，請轉向或降低力道'
+ else if(t-impactAt<1650)hint=lastCleared?'成功拆除 '+lastCleared+' 顆地雷！':'未命中地雷'
 
  if($('#hint').textContent!==hint)$('#hint').textContent=hint
  if(!paused&&!closed){
@@ -933,4 +945,4 @@ function teamFrame(t,dt){
  }
  renderer.render(scene,cam)
 }
-let lastHitMine=false
+let lastCleared=0

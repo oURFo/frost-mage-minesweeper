@@ -1,7 +1,10 @@
 import {Board,levels} from './rules.js'
 
-export const supply=level=>Math.ceil(levels[level].mines*[2,2,1.75,1.5,1.5][level])
+export const supply=level=>[8,15,23,33,48][level]
 export const axes={w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]}
+export function blastCells(board,center){
+ return [center,...Object.values(axes).map(([dx,dz])=>board.step(center,dx,dz)).filter(c=>c!==center)]
+}
 export function power(ms){
  const fraction=1-Math.abs((ms%1800)/900-1)
  return {fraction,range:Math.min(3,1+Math.floor(fraction*3))}
@@ -50,17 +53,23 @@ export class Partners{
  }
  tick(now){
   if(!this.shot||this.shot.land>now)return []
-  const c=this.b.cells[this.shot.to],mine=!!c.mine
+  const center=this.b.cells[this.shot.to],area=blastCells(this.b,center)
   this.shot=null
-  if(mine){
+  const mines=area.filter(c=>c.mine)
+  // Resolve the entire cross before any flood fill sees the updated clues.
+  for(const c of mines){
    c.mine=false;this.b.mines--
    for(const n of this.b.near(c))n.n--
   }
-  this.reveal(c)
-  if(this.mark===c.i)this.mark=null
+  for(const c of area){
+   if(c.open&&!c.n){
+    for(const n of this.b.near(c))this.reveal(n)
+   }else this.reveal(c)
+   if(this.mark===c.i)this.mark=null
+  }
   if(!this.b.mines)this.result=1
   else if(!this.ammo)this.result=0
-  return [{i:c.i,mine}]
+  return [{i:center.i,cleared:mines.length}]
  }
  vote(who){
   if(!this.settling)return false
@@ -84,6 +93,6 @@ export function validPartners(m,spec){
   Array.isArray(m.votes)&&m.votes.length===2&&Array.isArray(m.cells)&&m.cells.length===spec.size**2&&
   m.cells.every(n=>Number.isInteger(n)&&n>=-1&&n<=8)&&
   (!m.shot||idx(m.shot.from)&&idx(m.shot.to)&&Number.isFinite(m.shot.left))&&
-  (!m.hits||Array.isArray(m.hits)&&m.hits.length<=1&&m.hits.every(h=>idx(h?.i)))&&
+  (!m.hits||Array.isArray(m.hits)&&m.hits.length<=1&&m.hits.every(h=>idx(h?.i)&&Number.isInteger(h.cleared)&&h.cleared>=0&&h.cleared<=5))&&
   Number.isFinite(m.wait)&&Number.isFinite(m.limit)
 }

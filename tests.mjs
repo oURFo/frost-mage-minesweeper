@@ -144,8 +144,8 @@ for(const level of levels.keys()){
 }
 console.log('Free movement, underfoot digging and night visibility passed')
 
-import {Partners,supply,power,aim,validPartners} from './src/partners.js'
-assert.deepEqual(levels.map((_,i)=>supply(i)),[10,20,32,45,68])
+import {Partners,supply,power,aim,validPartners,blastCells} from './src/partners.js'
+assert.deepEqual(levels.map((_,i)=>supply(i)),[8,15,23,33,48])
 assert.deepEqual([0,350,710,900,1350,1770].map(t=>power(t).range),[1,2,3,3,2,1])
 for(const level of levels.keys())for(const scout of [0,1]){
  const m=new Partners(level,1,scout),b=m.b,red=1-scout
@@ -167,21 +167,22 @@ for(const level of levels.keys())for(const scout of [0,1]){
  assert.equal(aim(b,b.cells[0],'w',1),null)
  assert.ok(!m.act(red,'throw',player.pos,0,{key:'d',range:4}))
  assert.equal(m.ammo,supply(level))
- m.ammo=b.mines
+ const startingAmmo=m.ammo
  let t=0
  for(const cell of b.cells.filter(c=>c.mine)){
+  if(!cell.mine)continue
   const key=cell.i%b.size?'d':'a'
   player.pos=cell.i+(key==='d'?-1:1)
   const shot=()=>m.act(red,'throw',player.pos,t,{key,range:1})
   assert.ok(shot());assert.ok(!shot())
   assert.equal(m.tick(t+749).length,0)
   assert.equal(m.result,null)
-  assert.equal(m.tick(t+750)[0].mine,true)
+  assert.ok(m.tick(t+750)[0].cleared>=1)
   assert.ok(cell.open&&!cell.mine)
   for(const c of b.near(cell))assert.equal(c.n,b.near(c).filter(n=>n.mine).length)
   t+=800
  }
- assert.equal(m.ammo,0);assert.equal(m.result,1)
+ assert.equal(m.ammo,startingAmmo-t/800);assert.equal(m.result,1)
  assert.equal(m.vote(0),false);assert.equal(m.vote(1),true)
  const fail=new Partners(level,2,1-scout)
  fail.ammo=1
@@ -198,3 +199,32 @@ for(const level of levels.keys())for(const scout of [0,1]){
  assert.equal(m.result,null)
 }
 console.log('Partners: roles, reticle, supply, charge, chain, clues, final throw and votes passed')
+
+for(const center of [0,3,24]){
+ const m=new Partners(0,1,0),b=m.b,c=b.cells[center]
+ const area=blastCells(b,c)
+ assert.deepEqual(area.map(n=>n.i).sort((a,b)=>a-b),center===0?[0,1,7]:center===3?[2,3,4,10]:[17,23,24,25,31])
+ for(const n of b.cells){n.open=false;n.mine=area.includes(n);n.n=0}
+ for(const n of b.cells)n.n=b.near(n).filter(x=>x.mine).length
+ b.mines=area.length;m.ammo=1;m.mark=area[1].i
+ m.players[1].pos=center+1
+ assert.ok(m.act(1,'throw',center+1,0,{key:'a',range:1}))
+ assert.equal(m.ammo,0);assert.equal(m.result,null)
+ const hits=m.tick(750)
+ assert.equal(hits[0].cleared,area.length)
+ assert.equal(m.result,1);assert.equal(m.mark,null)
+ assert.ok(b.cells.every(n=>!n.mine&&n.n===0&&n.open))
+ assert.ok(validPartners({...m.state(750,1),hits,wait:0,limit:0},levels[0]))
+}
+{
+ const m=new Partners(0,1,0),b=m.b
+ for(const n of b.cells){n.mine=[16,17,18,30,32].includes(n.i);n.open=n.i===24}
+ for(const n of b.cells)n.n=b.near(n).filter(x=>x.mine).length
+ m.mark=16
+ assert.ok(m.act(1,'throw',25,0,{key:'a',range:1}))
+ assert.equal(m.tick(750)[0].cleared,1)
+ assert.equal(m.mark,16);assert.equal(b.cells[24].n,4)
+ assert.ok(blastCells(b,b.cells[24]).every(n=>n.open))
+ assert.ok([16,18,30,32].every(i=>!b.cells[i].open&&b.cells[i].mine))
+}
+console.log('Cross blast: corners, edges, multi-clear, mark, diagonals and last shot passed')
