@@ -338,6 +338,7 @@ renderer.setAnimationLoop(t=>{
 
 // Multiplayer lobby and authoritative round clock
 import {connect,code} from './link.js'
+import {prepareRelay} from './relay.js'
 import {Duel,startingHP} from './duel.js'
 let hosting=false,link,match,view,side=0,paused=false,closed=false
 let clock=0,nextStart=0,deadline=0,lastTick,remaining=0,nextDig=0,round=0,locked=false
@@ -359,6 +360,7 @@ modes.forEach((mode,i)=>{
 })
 chooseMode(0)
 function sizes(host,partners=false){
+ if(host)prepareRelay()
  $('#visibility').hidden=!host
  $('#publicRoom').checked=false
  if(partners)variant='partners'
@@ -419,6 +421,7 @@ function ended(reason){
  box('房間已關閉',reason,[['回到首頁',()=>location.reload()]])
 }
 $('#join').onclick=()=>{
+ prepareRelay()
  function submit(){
   const id=$('#room').value.trim().toUpperCase()
   if(!/^[A-HJ-NP-Z2-9]{6}$/.test(id)){$('#notice').textContent='請輸入六位英數配對碼';return}

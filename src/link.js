@@ -1,4 +1,5 @@
 import {Peer} from 'peerjs'
+import {prepareRelay} from './relay.js'
 
 const alphabet='23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 export function code(){
@@ -68,8 +69,9 @@ export function connect(host,room,ui){
   if(peer?.disconnected&&!peer.destroyed)try{peer.reconnect()}catch{}
   send({t:'ping'})
  },850)
- try{
-  peer=new Peer(host?id:undefined,{secure:true,debug:0})
+ prepareRelay().then(config=>{
+  if(closed)return
+  peer=new Peer(host?id:undefined,{secure:true,debug:0,...(config?{config}:{})})
   peer.on('open',()=>{if(closed)return;if(host&&!started)ui.wait(room);else dial()})
   peer.on('connection',c=>{if(host)bind(c);else c.close()})
   peer.on('error',e=>{
@@ -77,6 +79,6 @@ export function connect(host,room,ui){
    if(host&&e.type==='webrtc')return
    fail(e.type==='peer-unavailable'?'找不到房間，請確認配對碼。':e.type==='unavailable-id'?'配對碼已被使用，請重新開局。':'無法連接配對服務，請檢查網路後重試。')
   })
- }catch{queueMicrotask(()=>fail('此瀏覽器無法建立 WebRTC 連線。'))}
+ }).catch(()=>fail('此瀏覽器無法建立 WebRTC 連線。'))
  return {send,close,leave(){send({t:'bye'});setTimeout(close,150)}}
 }

@@ -1,4 +1,5 @@
 import {filters,token,search,announce,fallback,endpoint} from './matching.js'
+import {prepareRelay} from './relay.js'
 
 export function lobby({box,room,cancel,configure,describe}){
  const $=s=>document.querySelector(s)
@@ -14,6 +15,7 @@ export function lobby({box,room,cancel,configure,describe}){
   box('公開配局暫時無法使用',endpoint?'無法連上配局服務，請稍後重試。仍可使用私人配對碼。':'配局服務尚未部署。你仍可使用私人配對碼。',[['返回',cancel]])
  }
  function menu(){
+  prepareRelay()
   failed.clear()
   let filter='any'
   box('隨機配局','選擇想加入的公開房間<div id="matchTypes" role="group" aria-label="配局類型"></div>難度由房主決定。P2P 連線可能讓對方得知你的 IP。<br>10 秒內找不到房間，會先詢問是否開房。',[['取消',cancel],['開始配對',()=>find(filter)]])
@@ -41,12 +43,12 @@ export function lobby({box,room,cancel,configure,describe}){
  function connecting(info,sync){
   clear()
   box('找到公開房間','<span id="phase">正在連線…</span><br><strong id="remaining"></strong>',[['取消',cancel]])
-  const until=Date.now()+10000
+  const until=Date.now()+15000
   function tick(){
    const left=Math.ceil((until-Date.now())/1000)
    if(left<=0)return retry(info)
    $('#remaining').textContent=left+' 秒後未開局將重新配對'
-   if(left<10&&left%2===0)sync()
+   if(left<15&&left%2===1)sync()
   }
   const timer=setInterval(tick,1000)
   stop=()=>clearInterval(timer)

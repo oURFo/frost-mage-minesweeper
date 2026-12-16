@@ -3,6 +3,16 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {mock} from 'node:test'
 import {lobby} from './src/lobby.js'
+import {relayConfig,meteredServers} from './src/relay.js'
+const relayUrl='turns:global.relay.metered.ca:443?transport=tcp'
+const config=await relayConfig(async (...args)=>{
+ assert.deepEqual(args,[])
+ return [{urls:[relayUrl,'turn:metered.ca.example.org:80'],username:'demo',credential:'test',apiKey:'ignore'}]
+})
+assert.deepEqual(config.iceServers.slice(1),[{urls:[relayUrl],username:'demo',credential:'test'}])
+assert.equal(config.iceTransportPolicy,'all')
+assert.equal(await relayConfig(async()=>[{urls:relayUrl}]),undefined)
+assert.equal(await relayConfig(async()=>{throw Error('offline')}),undefined)
 import {search,announce,filters,validRoom,token,fallback} from './src/matching.js'
 const run=runInNewContext(readFileSync('apps-script/Code.gs','utf8')+'\nmatchRoom')
 const rooms=[]
@@ -26,6 +36,18 @@ assert.equal(dispatch({op:'find',filter:'bad'}).error,'invalid')
 assert.ok(!validRoom(b,'duel')&&!validRoom(a,'coop'))
 assert.deepEqual(Object.keys(filters),['any','duel','coop'])
 mock.timers.enable({apis:['Date','setInterval','setTimeout'],now:100})
+let socket,closedSockets=0
+class MockSocket{
+ constructor(){socket=this}
+ close(){closedSockets++}
+}
+const welcome=meteredServers(MockSocket)
+socket.onmessage({data:JSON.stringify({type:'welcome',metadata:{iceServers:[relayUrl]}})})
+assert.deepEqual(await welcome,[relayUrl])
+const stalled=meteredServers(MockSocket)
+mock.timers.tick(4500)
+assert.equal(await stalled,undefined)
+assert.equal(closedSockets,2)
 for(const filter of Object.keys(filters)){
  let offer,joined
  const ui={offer:f=>offer=f,join:r=>joined=r,time(){},error:assert.fail}
@@ -68,7 +90,7 @@ const info={filter:'duel',expected:a}
 for(const hello of [false,true]){
  const opened=testLobby.connecting(info,()=>syncs++)
  if(hello)opened()
- for(let i=0;i<9;i++)mock.timers.tick(1000)
+ for(let i=0;i<14;i++)mock.timers.tick(1000)
  assert.equal(finds.length,Number(hello))
  mock.timers.tick(1000)
  await new Promise(resolve=>setImmediate(resolve))
@@ -77,7 +99,7 @@ for(const hello of [false,true]){
  testLobby.clear()
 }
 assert.equal(cancelled,2)
-assert.equal(syncs,8)
+assert.equal(syncs,14)
 const before=syncs
 testLobby.connecting(info,()=>syncs++)()
 testLobby.clear()
