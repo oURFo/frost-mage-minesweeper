@@ -429,7 +429,10 @@ $('#join').onclick=()=>{
 }
 function room(host,id,publicInfo=null){
  hosting=host;side=host?0:1;sound(620)
- box(host?'建立房間':publicInfo?'找到公開房間':'加入房間','正在連線…',[['取消',cancelRoom]])
+ const joining=publicInfo&&!host
+ let syncing,lastSync=-Infinity
+ if(joining)syncing=publicLobby.connecting(publicInfo,()=>link?.send({t:'sync'}))
+ else box(host?'建立房間':'加入房間','正在連線…',[['取消',cancelRoom]])
  link=connect(host,id,{
   wait(key){
    if(publicInfo)return publicLobby.wait(publicInfo)
@@ -440,27 +443,36 @@ function room(host,id,publicInfo=null){
    $('#code').textContent=key
   },
   open(resume){
-   publicLobby.clear()
+   if(joining&&!duo)syncing()
+   else publicLobby.clear()
    paused=false;pending=false;lastTick=performance.now()
    if(host){if(resume)broadcast({resume:true});else newRound()}
   },
   pause(){paused=true;charging=null;stopInput();showBanner('連線中斷，正在重連…')},
   end(reason){
    publicLobby.clear()
-   if(publicInfo&&!host&&!duo&&!closed)return publicLobby.find(publicInfo.filter,true)
+   if(joining&&!duo&&!closed)return publicLobby.retry(publicInfo)
    ended(reason)
   },
   data(m){
    if(host){
+    if(publicInfo&&m.t==='sync'&&match&&performance.now()-lastSync>=1000){
+     lastSync=performance.now()
+     link.send({t:'hello'})
+     link.send({t:'state',wait:Math.max(0,nextStart-clock),limit:Math.max(0,deadline-clock),...match.state(clock,1)})
+     return
+    }
     if(m.round!==round)return
     if(m.t==='vote')vote(1)
     if(m.t==='act'&&(coop?['move','mark','throw']:['move','dig']).includes(m.kind))command(1,m.kind,m.i,m.point)
    }else if(m.t==='state'&&validSnapshot(m)){
      const expected=publicInfo?.expected
      if(expected&&(m.mode!==expected.mode||m.level!==expected.level)){
-      cancelRoom();publicLobby.find(publicInfo.filter,true);return
+      if(!duo)publicLobby.retry(publicInfo)
+      return
      }
      renderState(m)
+     if(joining)publicLobby.clear()
    }
   }
  })

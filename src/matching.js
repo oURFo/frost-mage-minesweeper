@@ -37,7 +37,7 @@ export function search(filter,ui,call=post){
    if(stopped)return
    if(r&&!validRoom(r,filter))throw Error('房間資料錯誤')
    success=true
-   if(r){stop();ui.join(r);return}
+   if(r&&(!ui.accept||ui.accept(r))){stop();ui.join(r);return}
   }catch{if(stopped)return}
   const delay=Math.max(300,3000-(Date.now()-at))
   if(Date.now()-start+delay<8000)timer=setTimeout(poll,delay)

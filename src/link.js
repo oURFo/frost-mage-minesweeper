@@ -36,6 +36,7 @@ export function connect(host,room,ui){
    if(c!==conn||closed||!m||typeof m!=='object')return
    last=Date.now()
    if(m.t==='hello'&&!host){
+    if(started&&!offline)return
     const resume=started;started=true;offline=0;ui.open(resume);return
    }
    if(m.t==='bye')return fail('好友已離開房間')

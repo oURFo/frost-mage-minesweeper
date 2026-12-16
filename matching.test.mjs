@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {mock} from 'node:test'
+import {lobby} from './src/lobby.js'
 import {search,announce,filters,validRoom,token,fallback} from './src/matching.js'
 const run=runInNewContext(readFileSync('apps-script/Code.gs','utf8')+'\nmatchRoom')
 const rooms=[]
@@ -54,5 +55,34 @@ await Promise.resolve()
 stop()
 mock.timers.tick(30000)
 assert.deepEqual(requests,['host','host','close'])
+const nodes={},finds=[],joins=[]
+globalThis.document={querySelector:id=>nodes[id]??={}}
+globalThis.window={addEventListener(){}}
+globalThis.fetch=async(_,opts)=>{
+ finds.push(JSON.parse(opts.body).filter)
+ return {ok:true,json:async()=>({ok:true,room:a})}
+}
+let cancelled=0,syncs=0
+const testLobby=lobby({box(){},room:(_,id)=>joins.push(id),cancel(){cancelled++;testLobby.clear()}})
+const info={filter:'duel',expected:a}
+for(const hello of [false,true]){
+ const opened=testLobby.connecting(info,()=>syncs++)
+ if(hello)opened()
+ for(let i=0;i<9;i++)mock.timers.tick(1000)
+ assert.equal(finds.length,Number(hello))
+ mock.timers.tick(1000)
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(finds.at(-1),'duel')
+ assert.deepEqual(joins,[])
+ testLobby.clear()
+}
+assert.equal(cancelled,2)
+assert.equal(syncs,8)
+const before=syncs
+testLobby.connecting(info,()=>syncs++)()
+testLobby.clear()
+mock.timers.tick(15000)
+assert.equal(syncs,before)
+assert.equal(cancelled,2)
 mock.timers.reset()
 console.log('GAS filters, room reservation, expiry, concurrent fallback, consent, cancellation and heartbeat passed')
