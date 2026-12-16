@@ -122,13 +122,28 @@ body.stacked #versus{background:none}
 .team #dig{width:min(42vw,245px)}.team #hint{font-size:14px}
 @media(max-width:780px),(pointer:coarse){#teamHud{top:58px;font-size:14px;gap:9px;padding:7px 12px}#teamHud span{padding-left:9px}#power{bottom:201px}.team #hint{font-size:12px}.team #moveKeys{display:none}}
 @media(max-height:560px){.team.duo nav{margin:0 6px 0 auto}#teamHud{top:7px;left:8px;transform:none;gap:6px;padding:6px 8px;font-size:12px}#teamHud span{padding-left:6px}#power{bottom:31px;width:42vw}.team #dig{width:20vw}.team.duo #hint{bottom:1vh;left:22%;width:56%;font-size:11px}#teamInfo{margin:0 0 7px;font-size:12px}#teamGuide{margin:2px;padding:3px 10px;font-size:12px}}
+
+#modes #randomMatch{width:min(calc(80vw + 20px),436px);background:linear-gradient(#306fb0,#1d356e);border-color:#a9eaff;gap:12px}
+#modes #randomMatch svg{width:23px;height:23px;stroke:#bafaff;stroke-width:2;fill:none}
+#modes{gap:clamp(10px,2dvh,17px);padding-top:9px}
+#visibility{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:9px;margin:0 auto 14px;width:fit-content;padding:7px 16px;background:#051b3ecf;border:1px solid #85add999;border-radius:12px;cursor:pointer;font-size:16px;color:#fff0be}
+#visibility input{margin:0;width:19px;height:19px;accent-color:#1d978f}
+#visibility span{font-size:13px;color:#c4e4ff}
+#visibility:has(:checked){border-color:#6dffe8;background:#0b4a56}
+#matchTypes{display:flex;justify-content:center;gap:7px;margin:14px 0}
+#matchTypes button{width:29%;height:45px;font-size:17px;border-radius:10px;padding:0}
+#matchTypes button[aria-pressed=true]{color:#ffedba;background:#205b88;border:2px solid #ffdc83;box-shadow:0 0 10px #74dfff70}
+#matchTime{display:block;font-size:25px;color:#ffda89;font-variant-numeric:tabular-nums}
+dialog:has(#matchTypes) p,dialog:has(#matchTime) p{text-align:center}
+@media(max-height:560px){#modes{gap:7px;padding:0}#modes button{height:33px}#visibility{font-size:14px;margin-bottom:5px;padding:3px 12px}#visibility input{height:15px;width:15px}#sizes:has(#visibility:not([hidden])) #levels{margin:4px 0 7px}}
 </style><body class="menu"><main id="menu">
 <div id="title"><div class="trim">❄　霜雪之境　❄</div><strong>魔法踩地雷</strong></div>
 <div id="choices"><div id="modes">
 <div><button class="action" id="solo">單人模式</button><button class="action" id="coop">合作模式</button></div>
 <div><button class="action" id="host">雙人模式</button><button class="action" id="join">加入房間</button></div>
+<button class="action" id="randomMatch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5H6C12 5 12 19 18 19H22M18 15L22 19L18 23M3 19H6Q9 19 10 16M14 8Q16 5 18 5H22M18 1L22 5L18 9"/></svg>隨機配局</button>
 <button id="duelGuide" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/></svg>雙人玩法</button>
-</div><div id="sizes" hidden><div class="trim" id="pickTitle">選擇難度</div><div id="levels" role="group" aria-label="選擇難度"></div><div id="teamInfo" hidden><strong id="stock"></strong>　·　隨機分工，合力清除所有地雷<br><button id="teamGuide">排雷搭檔玩法</button></div><div id="variants" hidden><div id="variantList" role="group" aria-label="雙人玩法模式"></div><div id="variantNote" aria-live="polite"></div></div><button id="start" class="action"><svg viewBox="0 0 24 24"><path d="M12 1L15 9L22 12L15 15L12 23L9 15L2 12L9 9Z" fill="#fff4bf"/></svg>開始冒險</button><button id="back">返回</button></div></div>
+</div><div id="sizes" hidden><div class="trim" id="pickTitle">選擇難度</div><div id="levels" role="group" aria-label="選擇難度"></div><div id="teamInfo" hidden><strong id="stock"></strong>　·　隨機分工，合力清除所有地雷<br><button id="teamGuide">排雷搭檔玩法</button></div><div id="variants" hidden><div id="variantList" role="group" aria-label="雙人玩法模式"></div><div id="variantNote" aria-live="polite"></div></div><label id="visibility" hidden><input type="checkbox" id="publicRoom" autocomplete="off">公開配局<span>允許陌生玩家加入</span></label><button id="start" class="action"><svg viewBox="0 0 24 24"><path d="M12 1L15 9L22 12L15 15L12 23L9 15L2 12L9 9Z" fill="#fff4bf"/></svg>開始冒險</button><button id="back">返回</button></div></div>
 </main>
 <div id="teamHud" hidden><b id="role"></b><span id="leftMines"></span><span id="ammo"></span></div>
 <div id="power" hidden><span>1 格</span><span>2 格</span><span>3 格</span><i></i></div>
@@ -143,7 +158,7 @@ body.stacked #versus{background:none}
 <span class="guide" tabindex="0" role="region" aria-label="雙人對戰規則">
 <span class="live">查看說明時，對戰仍會繼續。</span>
 <span class="lead">挖出地雷，讓法師把它丟向對手！先讓對手的 HP 歸零就能獲勝。手機直式上方是對手，下方是你。橫向畫面左邊是你，右邊是對手。</span>
-<span class="pairing"><b>和好友開一局</b>
+<span class="pairing"><b>公開或私人配局</b><span>房主可勾選「公開配局」讓陌生玩家加入。未勾選時只會顯示私人配對碼。首頁的「隨機配局」可選不限、雙人或合作，難度由房主決定。</span>
 <span><strong>房主</strong>　選「雙人模式」，挑好棋盤大小和玩法後按「開局」，把六位配對碼傳給好友。</span>
 <span><strong>好友</strong>　選「加入房間」，輸入配對碼後按「加入」。兩人連線成功後倒數 3 秒開戰。</span></span>
 <b>三種對戰模式</b>

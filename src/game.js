@@ -359,6 +359,8 @@ modes.forEach((mode,i)=>{
 })
 chooseMode(0)
 function sizes(host,partners=false){
+ $('#visibility').hidden=!host
+ $('#publicRoom').checked=false
  if(partners)variant='partners'
  else if(variant==='partners')chooseMode(0)
  $('#teamInfo').hidden=!partners
@@ -379,7 +381,23 @@ $('#host').onclick=()=>sizes(true)
 $('#coop').onclick=()=>sizes(true,true)
 $('#teamGuide').onclick=teamGuide
 $('#back').onclick=()=>{$('#modes').hidden=false;$('#sizes').hidden=true;resize()}
-$('#start').onclick=()=>hosting?room(true,code()):begin()
+import {lobby} from './lobby.js'
+const publicLobby=lobby({box,room,cancel:cancelRoom,
+ configure({level,mode}){
+  select(level)
+  if(mode==='partners')variant=mode
+  else chooseMode(0)
+ },
+ describe(mode,level){
+  const spec=levels[level],name=mode==='partners'?'合作 · 排雷搭檔':'雙人 · '+modes.find(v=>v.id===mode).label
+  return name+'<br>第 '+(level+1)+' 級 · '+spec.name+'　'+spec.size+' × '+spec.size
+ }
+})
+$('#start').onclick=()=>{
+ if(!hosting)return begin()
+ if($('#publicRoom').checked)return publicLobby.host(variant,selected)
+ room(true,code())
+}
 function box(title,html,buttons){
  stopInput()
  $('h2').textContent=title;$('p').innerHTML=html;$('section').replaceChildren()
@@ -389,7 +407,7 @@ function box(title,html,buttons){
  modal.oncancel=e=>{e.preventDefault();if(!duo)cancelRoom()}
  if(!modal.open)modal.showModal()
 }
-function cancelRoom(){link?.close();link=null;modal.close()}
+function cancelRoom(){publicLobby.clear();link?.close();link=null;modal.close()}
 function leave(){
  if(closed)return
  closed=true;link?.leave();setTimeout(()=>location.reload(),210)
@@ -409,11 +427,12 @@ $('#join').onclick=()=>{
  box('加入房間','<label for="room">輸入好友的配對碼</label><input id="room" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false"><small id="notice"></small>',[['返回',cancelRoom],['加入',submit]])
  $('#room').focus();$('#room').onkeydown=e=>{if(e.key==='Enter')submit()}
 }
-function room(host,id){
+function room(host,id,publicInfo=null){
  hosting=host;side=host?0:1;sound(620)
- box(host?'建立房間':'加入房間','正在連線…',[['取消',cancelRoom]])
+ box(host?'建立房間':publicInfo?'找到公開房間':'加入房間','正在連線…',[['取消',cancelRoom]])
  link=connect(host,id,{
   wait(key){
+   if(publicInfo)return publicLobby.wait(publicInfo)
    const spec=levels[selected]
    box('等待好友加入',(variant==='partners'?'排雷搭檔<br>'+spec.size+' × '+spec.size+'　·　'+supply(selected)+' 顆手雷':modes.find(v=>v.id===variant).label+'<br>'+spec.size+' × '+spec.size+'　·　每人 '+startingHP(spec.mines)+' HP')+'<code id="code"></code>將配對碼傳給好友。<br>雙方連線後倒數 3 秒開局。',[['取消',cancelRoom],['複製配對碼',async e=>{
     try{await navigator.clipboard.writeText(key);e.target.textContent='已複製'}catch{window.getSelection().selectAllChildren($('#code'));e.target.textContent='請手動複製'}
@@ -421,17 +440,26 @@ function room(host,id){
    $('#code').textContent=key
   },
   open(resume){
+   publicLobby.clear()
    paused=false;pending=false;lastTick=performance.now()
    if(host){if(resume)broadcast({resume:true});else newRound()}
   },
   pause(){paused=true;charging=null;stopInput();showBanner('連線中斷，正在重連…')},
-  end:ended,
+  end(reason){
+   publicLobby.clear()
+   if(publicInfo&&!host&&!duo&&!closed)return publicLobby.find(publicInfo.filter,true)
+   ended(reason)
+  },
   data(m){
    if(host){
     if(m.round!==round)return
     if(m.t==='vote')vote(1)
     if(m.t==='act'&&(coop?['move','mark','throw']:['move','dig']).includes(m.kind))command(1,m.kind,m.i,m.point)
    }else if(m.t==='state'&&validSnapshot(m)){
+     const expected=publicInfo?.expected
+     if(expected&&(m.mode!==expected.mode||m.level!==expected.level)){
+      cancelRoom();publicLobby.find(publicInfo.filter,true);return
+     }
      renderState(m)
    }
   }
